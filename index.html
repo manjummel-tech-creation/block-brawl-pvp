@@ -1030,7 +1030,7 @@ function attack(a, t, reach) {
   let kb = 0;
   if (a.sprinting && (COMBAT18 || strong)) kb = 1;
   const crit = isCrit(a, strong);
-  if (crit) dmg *= 1.5;
+  if (crit) dmg *= 1.3; // was 1.5 (user: "a bit worse", 2026-11-28)
   dmg += ench;
   a.ticksSinceSwing = 0;
   const r = hurt(t, dmg, { att: a, kind: 'melee' });
@@ -2463,9 +2463,8 @@ function useBucket(e) {
     const d = e.look(), h = rayBlocks(e.x, e.y + e.eyeH, e.z, d[0], d[1], d[2], 4.5);
     if (h && isSolid(h.id) && placeWater(h.x + h.face[0], h.y + h.face[1], h.z + h.face[2])) { it.full = false; swing(e); setHeldVisual(e); return true; }
   } else {
-    const w = rayAny(e, 4.5, (id, x, y, z) => (id === B.WATER && !flowCells.has(x + ',' + y + ',' + z)) || (id === B.LAVA && isLavaSource(x, y, z)));
-    if (w && getB(w.x, w.y, w.z) === B.LAVA) { if (pickupLava(w.x, w.y, w.z)) { it.k = 'lavaBucket'; delete it.full; swing(e); setHeldVisual(e); return true; } }
-    else if (w && pickupWater(w.x, w.y, w.z)) { it.full = true; swing(e); setHeldVisual(e); return true; }
+    const w = rayAny(e, 4.5, (id, x, y, z) => id === B.WATER && !flowCells.has(x + ',' + y + ',' + z));   // water only: there are no lava buckets
+    if (w && pickupWater(w.x, w.y, w.z)) { it.full = true; swing(e); setHeldVisual(e); return true; }
   }
   return false;
 }
@@ -2503,7 +2502,7 @@ drawHUD = function (alpha) {
   const needLock = !locked && !freeLook && !paused && !game.over && !(player.dead && game.win === 'last') && !G.noLockCheck;
   hint.textContent = 'Click to play — the mouse stays captured until you press Esc';
   hint.classList.toggle('hidden', !needLock);
-  if (!showDebug) $('#dbg').textContent += `\nCrits: ${CFG.crits ? 'ON  (jump crits = x1.5)' : 'OFF'}`;
+  if (!showDebug) $('#dbg').textContent += `\nCrits: ${CFG.crits ? 'ON  (jump crits = x1.3)' : 'OFF'}`;
   const now = performance.now();
   if (now - critPopT < 700) txt('CRITICAL HIT!', W / 2, H / 2 - 34, 30, '#ffdd55', 'center');
   if (now - kbPopT < 450) txt('KNOCKBACK!', W / 2, H / 2 + 62, 22, '#9fe0ff', 'center');
@@ -2527,7 +2526,6 @@ startGame = function () {
     if (k >= 0) player.inv[k] = { k: 'bucket', full: true };
     else { if (!player.bag) player.bag = new Array(27).fill(null); const b = player.bag.findIndex(s => !s); if (b >= 0) player.bag[b] = { k: 'bucket', full: true }; }
   } else player.inv.forEach(s => { if (s && s.k === 'bucket') s.full = true; });
-  if (CFG.bucket) addTo(player, { k: 'lavaBucket' });
   player.kitProto = JSON.parse(JSON.stringify({ inv: player.inv, arrows: player.arrows }));
   // bots
   const bots = mobs.filter(m => !m.isPlayer);
@@ -2550,7 +2548,7 @@ startGame = function () {
     if (CFG.botBuild && T2.build) addTo(m, { k: 'block', id: m.team === 'red' ? B.WOOL_R : m.team === 'blue' ? B.WOOL_B : B.COBBLE, n: 64 });
     if (CFG.botBuild && (T2.dig || T2.build)) addTo(m, { k: 'pick', tier: 'iron' });
     if (T2.webs && CFG.botWebs > 0) addTo(m, { k: 'block', id: B.WEB, n: CFG.botWebs });
-    if (CFG.botBuild) { addTo(m, { k: 'bucket', full: true }); addTo(m, { k: 'lavaBucket' }); }
+    if (CFG.botBuild) addTo(m, { k: 'bucket', full: true });
     m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
     m.ai.thr = newThreshold(m);
     m.ai.x = { plan: 'fight', planT: 0, webCD: 60 + ((Math.random() * 60) | 0), wallCD: 0, rt: 0, lastHits: 0 };
@@ -2862,10 +2860,10 @@ botTick = function (b) {
   row(0, 'moveSpeed', ['weight', 'Knockback taken (lower = heavier players)', 'rng', [30, 150, 5, '%']]);
   row(0, 'weight', ['chargedKb', 'Extra knockback: fully charged hit on the ground', 'rng', [0, 200, 10, '%']]);
   row(0, 'chargedKb', ['armorBoost', 'Armour strength (higher = die slower)', 'rng', [100, 250, 10, '%']]);
-  row(1, 'webs', ['bucket', 'Buckets: water + lava (water refills only from a source)', 'tg']);
+  row(1, 'webs', ['bucket', 'Water bucket (refills only from a water source)', 'tg']);
   row(2, 'botItems', ['botGapples', 'Bot golden apples', 'rng', [0, 16, 1]]);
   row(2, 'botGapples', ['botWebs', 'Bot cobwebs', 'rng', [0, 16, 1]]);
-  row(2, 'botWebs', ['botBuild', 'Bots build, bridge, dig, tunnel & use water + lava', 'tg']);
+  row(2, 'botWebs', ['botBuild', 'Bots build, bridge, dig, tunnel & use water', 'tg']);
   const b = MENU[0].rows.find(x => x[0] === 'bots'); b[1] = 'Number of bots';
   const s = MENU[0].rows.find(x => x[0] === 'skill'); s[1] = 'Bot skill (used by "Slider %" difficulty)';
   const st = document.createElement('style');
@@ -6063,7 +6061,7 @@ startGame = function () { _startGameDash(); if (player) { player.dashCD = 0; pla
 G.startGame = startGame;
 buildMenu();
 // ================= CRIT STREAKS + LESS TANKY BOTS =================
-// Land crits back-to-back and each one hits harder: 2nd crit +25%, 3rd +50% ... up to +150% (on top of the x1.5 crit).
+// Land crits back-to-back and each one hits harder: 2nd crit +25%, 3rd +50% ... up to +150% (on top of the x1.3 crit).
 // The streak resets if you take damage, land a non-crit hit, or go 3 s without a crit. (Just for you.)
 // Also: armour strength default lowered so fights don't drag (bots felt too tanky).
 if (!CFG._v6) { CFG.armorBoost = 110; CFG._v6 = 1; saveCfg(); }
@@ -7372,12 +7370,12 @@ Object.assign(T, { TGRASS: 31 });
 const PLANT_TILES = {}; // drawn into a second small atlas row via extra canvas tiles
 (function () {
   // reuse spare atlas slots 24..31 region where free: we only need 4 more tiles; pick indices not used by maps (21-30 used) -> extend atlas
-  const old = atlas, nc = document.createElement('canvas'); nc.width = old.width; nc.height = old.height * 2;
+  const old = atlas, nc = document.createElement('canvas'); nc.width = old.width; nc.height = old.height * 4;   // 8 x 16 tiles (was 8 x 8): room for lava's own tile (Mafia reuses 39-53)
   nc.getContext('2d').drawImage(old, 0, 0);
   atlas.width = nc.width; atlas.height = nc.height; actx.drawImage(nc, 0, 0);
 })();
 // atlas is now 8 x 8 tiles: update UV math by redefining ATL_R usage through new quad/cross functions
-const ATL_R2 = 8;
+const ATL_R2 = 16;
 function makeTile2(i, fn) { // like makeTile but for the taller atlas
   const c = cv(16), g = c.getContext('2d'), img = g.createImageData(16, 16);
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const p = fn(x, y), k = (y * 16 + x) * 4; img.data[k] = p[0]; img.data[k + 1] = p[1]; img.data[k + 2] = p[2]; img.data[k + 3] = p[3] == null ? 255 : p[3]; }
@@ -8906,6 +8904,7 @@ botTick = function (b) {
   if (tick < (b._mBlockNext || 0)) return;
   for (const a of mobs) {
     if (a === b || a.dead || a.team === b.team || !a.held || a.held.k !== 'mace' || a.onGround || a.vy >= -0.05) continue;
+    if (typeof UNSEEN !== 'undefined' && UNSEEN.has(a)) continue;                  // jn-unseen: a diver it hasn't noticed
     const d = Math.hypot(a.x - b.x, a.z - b.z);
     if (d > 4.5 || a.y - b.y < 1.5 || maceHeight(a) < 2) continue;
     b._mBlockNext = tick + 50;                 // one roll per dive
@@ -10167,7 +10166,7 @@ botTick = function (b) {
   // ---- drag out, away from the enemy ----
   if (W.t > W.out) {                                // keeps crawling out even while it eats or holds the shield up
     const ang = near ? Math.atan2(b.x - foe.x, b.z - foe.z) + (W.dir - 3.14) * 0.2 : W.dir;
-    b.inWeb = false; try { move(b, Math.sin(ang) * 0.05, 0, Math.cos(ang) * 0.05); } finally { b.inWeb = true; }
+    b.inWeb = false; try { move(b, Math.sin(ang) * 0.03, 0, Math.cos(ang) * 0.03)   /* was 0.05; slower since 2026-11-28 */; } finally { b.inWeb = true; }
   }
 };
 // ================= DEEPER FLOOR (duel maps + Mafia) =================
@@ -11590,6 +11589,7 @@ function giveDrop(m, it) {
   if (it.k === '_arrows') { m.arrows = (m.arrows || 0) + it.n; return true; }
   if (it.k === '_pots') { m.pots = (m.pots || 0) + it.n; return true; }
   if (it.k === '_str') { m.strPots = (m.strPots || 0) + it.n; return true; }
+  if ((it.k === '_totem' || it.k === 'totem') && m.itemTotems && !m.isPlayer) { m.totemSpare = (m.totemSpare || 0) + (it.n || 1); return true; }
   if (it.k === '_totem' && m.itemTotems) { for (let i = 0; i < it.n; i++) giveLoot(m, { k: 'totem' }); return true; }
   if (it.k === '_totem') { m.totems = (m.totems || 0) + it.n; if (typeof drawTag === 'function') drawTag(m); return true; }
   if (it.n !== undefined) { const s = m.inv.find(o => o && o.k === it.k && (it.k !== 'block' || o.id === it.id) && o.n !== undefined); if (s) { s.n += it.n; return true; } }
@@ -11612,6 +11612,7 @@ die = function (t, src) {
   if (t.pots > 0) spawnDrop({ k: '_pots', n: t.pots }, x, y, z);
   if (t.strPots > 0) spawnDrop({ k: '_str', n: t.strPots }, x, y, z);
   if (t.totems > 0 && !t.itemTotems) spawnDrop({ k: '_totem', n: t.totems }, x, y, z);
+  if (t.totemSpare > 0) { spawnDrop({ k: '_totem', n: t.totemSpare }, x, y, z); t.totemSpare = 0; }
 };
 const _gameTickDrops = gameTick;
 gameTick = function () {
@@ -11889,7 +11890,7 @@ function pvpLoadout(p) {
   for (let i = 0; i < 8; i++) bag.push({ k: 'totem' });
   for (let i = 0; i < 7; i++) bag.push(S('heal'));
   bag.push(S('str'), S('str'), S('fire'), S('fire'), S('fire'));
-  bag.push({ k: 'wind', n: 16 }, { k: 'block', id: wool, n: 64 }, { k: 'block', id: B.WEB, n: 16 }, { k: 'lavaBucket' }, { k: 'shield' },
+  bag.push({ k: 'wind', n: 16 }, { k: 'block', id: wool, n: 64 }, { k: 'block', id: B.WEB, n: 16 }, { k: 'pearl', n: 16 }, { k: 'shield' },
     { k: 'bow', power: CFG.power }, ely || { k: 'pick', tier: 'netherite' });
   p.bag = bag.slice(0, 27); while (p.bag.length < 27) p.bag.push(null);
   offArr(p)[0] = { k: 'totem' };
@@ -12093,7 +12094,7 @@ const _closeInvTip = closeInv;
 closeInv = function () { mcTip.style.display = 'none'; const was = INV.open; _closeInvTip(); if (was) savePvpLayout(); };
 
 // ---------- the bigger PvP kit ----------
-KIT_MODES.pvp.d = 'Netherite + Prot IV, Sharpness V sword & axe, mace, 128 golden apples, 128 wind charges, 64 firework rockets + elytra, pearls, a totem in your offhand and 8 more, splash Healing / Strength / Fire Resistance potions, webs and buckets. Your layout is saved.';
+KIT_MODES.pvp.d = 'Netherite + Prot IV, Sharpness V sword & axe, mace, 128 golden apples, 128 wind charges, 64 firework rockets + elytra, pearls, a totem in your offhand and 8 more, splash Healing / Strength / Fire Resistance potions, webs and a water bucket. Your layout is saved.';
 pvpLoadout = function (p) {
   const S = t => ({ k: 'splash', tier: t }), wool = p.team === 'red' ? B.WOOL_R : p.team === 'blue' ? B.WOOL_B : B.COBBLE;
   p.inv = [{ k: 'sword', tier: 'netherite', sharp: 5 }, { k: 'axe', tier: 'netherite', sharp: 5 }, { k: 'mace' }, { k: 'gapple', n: 64 }, { k: 'pearl', n: 16 },
@@ -12103,7 +12104,7 @@ pvpLoadout = function (p) {
   for (let i = 0; i < 6; i++) bag.push(S('heal'));
   bag.push(S('str'), S('str'), S('fire'), S('fire'));
   bag.push({ k: 'rocket', n: 64 }, { k: 'elytra' }, { k: 'gapple', n: 64 }, { k: 'wind', n: 64 }, { k: 'block', id: wool, n: 64 }, { k: 'block', id: B.WEB, n: 16 },
-    { k: 'lavaBucket' }, { k: 'shield' }, { k: 'bow', power: CFG.power });
+    { k: 'pearl', n: 16 }, { k: 'shield' }, { k: 'bow', power: CFG.power });
   p.bag = bag.slice(0, 27); while (p.bag.length < 27) p.bag.push(null);
   offArr(p)[0] = { k: 'totem' };
   p.arrows = 64; p.pots = 0; p.strPots = 0; p.firePots = 0;
@@ -12170,5 +12171,2595 @@ closeInv = function () {
   _closeInvPrep();
   if (prep) { if (document.exitPointerLock) document.exitPointerLock(); if (typeof prepRender === 'function') prepRender(); if (player) player.kitProto = JSON.parse(JSON.stringify({ inv: player.inv, arrows: player.arrows, bag: player.bag, off: player.offArr })); }
 };
+
+// ================= BOT TOTEMS IN HAND · BIG CHUNKY SWORDS =================
+// Bots: a totem only saves them if it is in their hand or offhand, like you. They start with one in the offhand and
+// carry spares; after a pop they need a moment to put the next one in (faster for better bots). Die in that gap = dead.
+// Swords, axes and maces are drawn bigger (normal MC thickness), in your hand and in everyone else's.
+
+// ---------- bot totems ----------
+const _syncOffhandBot = syncOffhand;
+syncOffhand = function (p) {
+  if (p && !p.isPlayer && p.itemTotems) {                       // bots: count only hand + offhand; their shield works as before
+    const o = offArr(p)[0], h = p.inv[p.sel];
+    p.totems = (h && h.k === 'totem' ? 1 : 0) + (o && o.k === 'totem' ? 1 : 0);
+    return;
+  }
+  return _syncOffhandBot(p);
+};
+function botTotemSetup(m) {
+  const n = m.totemsMax || 0;
+  m.itemTotems = true; m.offArr = [n > 0 ? { k: 'totem' } : null]; m.totemSpare = Math.max(0, n - 1); m.retotemAt = 0;
+  syncOffhand(m); drawTag(m);
+}
+const isBotT = m => m && !m.isPlayer && !m.remote && m.ai;
+const _startGameBotT = startGame;
+startGame = function () { _startGameBotT(); if (game) for (const m of mobs) if (isBotT(m)) botTotemSetup(m); };
+G.startGame = startGame;
+const _respawnBotT = respawn;
+respawn = function (m) { _respawnBotT(m); if (isBotT(m)) botTotemSetup(m); };
+const _dieBotT = die;
+die = function (t, src) {
+  const popped0 = isBotT(t) && t.itemTotems ? (t.totems || 0) : 0;
+  _dieBotT(t, src);
+  if (popped0 && !t.dead && (t.totems || 0) < popped0 && t.totemSpare > 0) {
+    const sk = t.skill || 0.5;                                   // 0.4 - 2 s to re-totem, counted from when the pop immunity ends
+    t.retotemAt = Math.max(tick, t.totemImmuneUntil || 0) + Math.round(8 + (1 - sk) * 30 + Math.random() * 10);
+  }
+};
+const _gameTickBotT = gameTick;
+gameTick = function () {
+  const t0 = tick; _gameTickBotT(); if (tick === t0 || !game) return;
+  for (const m of mobs) {
+    if (!isBotT(m) || !m.itemTotems || m.dead) continue;
+    if (!offArr(m)[0] && m.totemSpare > 0 && tick >= (m.retotemAt || 0)) {
+      offArr(m)[0] = { k: 'totem' }; m.totemSpare--; m.retotemAt = 0;
+      if (Math.hypot(m.x - player.x, m.z - player.z) < 24) sfx('place', m.x, m.y, m.z, 0.3);
+    }
+    syncOffhand(m);
+  }
+};
+// name tag shows the totem in hand + spares, e.g. "x1+2"
+const _drawTagBotT = drawTag;
+drawTag = function (e) {
+  _drawTagBotT(e);
+  if (!isBotT(e) || !e.itemTotems || !e.parts || !e.totemSpare || e.totems) return;
+  const g = e.parts.tagC.getContext('2d');                       // no totem in hand right now: show the spares greyed out
+  g.imageSmoothingEnabled = false; g.globalAlpha = 0.45; g.drawImage(totemIcon, 196, 34, 24, 24); g.globalAlpha = 1;
+  g.font = '24px VT323, monospace'; g.textAlign = 'left'; g.fillStyle = '#9a9a9a'; g.fillText('+' + e.totemSpare, 220, 55);
+  e.parts.tag.material.map.needsUpdate = true;
+};
+
+// ---------- big, chunky swords ----------
+const BIG_WEAPON = { sword: 1, axe: 1, mace: 1 };
+THICK.sword = 1; THICK.axe = 1; THICK.mace = 1;                    // flat, 1 pixel thick like real MC items
+const _updateModelsBig = updateModels;
+updateModels = function (alpha) {
+  _updateModelsBig(alpha);
+  for (const m of mobs) {
+    const pr = m.parts, it = m.held; if (!pr || !pr.held3 || !pr.held3.visible || !it || !BIG_WEAPON[it.k]) continue;
+    const s = (it.k === 'mace' ? 0.95 : 0.78) * 1.05;              // a touch bigger than before, not long
+    pr.held3.scale.setScalar(s); pr.held3.position.set(0.4 * s, 0.4 * s, 0);
+  }
+};
+// ---------- wider sword blade (like MC's: a broad blade that tapers to a point, wide crossguard) ----------
+swordIcon = function (t) {
+  const c = TIERS[t].col;
+  return pxArt(px => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const s = x + y, a = x - y;                               // s: across the blade, a: along it (guard -> tip)
+      if (a < -4 || a > 11) continue;                           // a bit shorter than a full-icon blade
+      const half = a === 11 ? 1.0 : 2.0;                        // 3 px of blade + dark edges, small MC-style cap at the tip
+      const d = s - 15; if (Math.abs(d) > half + 0.01) continue;
+      const edge = Math.abs(d) > half - 1 || a === 11 || (a === 10 && d !== 0);
+      px(x, y, edge ? c[0] : d < 0 ? c[1] : c[2]);
+    }
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const s = x + y, a = x - y;
+      if ((a === -5 || a === -6) && s >= 9 && s <= 22) px(x, y, a === -6 || s === 9 || s === 22 ? '#2c1e0e' : '#5a3c1a');   // crossguard
+      else if (a <= -7 && a >= -13 && (s === 15 || s === 16)) px(x, y, s === 15 ? '#6b4a22' : '#3e2a12');                     // grip
+      else if (a <= -14 && s >= 14 && s <= 17) px(x, y, '#2c1e0e');                                                         // pommel
+    }
+  });
+};
+for (const k in iconCache) if (k.startsWith('sword')) delete iconCache[k];
+const _S4 = new THREE.Matrix4(), _T4 = new THREE.Matrix4();
+const _updateCameraBig = updateCamera;
+updateCamera = function (alpha, dt) {
+  _updateCameraBig(alpha, dt);
+  const it = player && player.held;
+  if (typeof mcItem === 'undefined' || !mcItem.visible || !it || !BIG_WEAPON[it.k]) return;
+  // first person: ~40% bigger (normal MC thickness), grown from the handle so it stays in your hand
+  mcHand.matrix.multiply(_T4.makeTranslation(-0.42, -0.42, 0)).multiply(_S4.makeScale(1.4, 1.4, 1)).multiply(_T4.makeTranslation(0.42, 0.42, 0));
+  mcHand.matrix.premultiply(_T4.makeTranslation(0, -0.14, 0));   // sits low in the corner like MC: the blade runs off the right edge, no tip poking in
+  mcHand.matrixWorldNeedsUpdate = true;
+};
+
+// ---------- MC-style first-person shield: big in the bottom-left corner (blends into the raised pose when you block) ----------
+const _updateCameraShieldMC = updateCamera;
+updateCamera = function (alpha, dt) {
+  _updateCameraShieldMC(alpha, dt);
+  if (typeof vmShield === 'undefined' || !vmShield.visible) return;
+  const k = 1 - vmShieldK;                                       // 1 = lowered, 0 = raised to block
+  vmShield.scale.setScalar(1.55 + 0.85 * k);
+  vmShield.position.x += 0.06 * k; vmShield.position.y -= 0.2 * k; vmShield.rotation.y -= 0.15 * k;
+};
+
+// ---------- the sword stays put while you block ----------
+// Blocking (shield up, or right-click sword-block) used to hand the sword to the old small renderer for a moment, so it
+// jumped around. Now the big MC-style sword keeps its last pose in the corner the whole time you block.
+const _lastHand = new THREE.Matrix4(); let _haveHand = false;
+const _updateCameraBlockSword = updateCamera;
+updateCamera = function (alpha, dt) {
+  _updateCameraBlockSword(alpha, dt);
+  const p = player, it = p && p.held;
+  if (!p || !it || !BIG_WEAPON[it.k] || typeof mcItem === 'undefined') { _haveHand = false; return; }
+  if (mcItem.visible && !p.using) { _lastHand.copy(mcHand.matrix); _haveHand = true; return; }
+  if (_haveHand && p.using === 'block' && vm.visible && !thirdPerson && !p.dead) {
+    mcHand.matrix.copy(_lastHand); mcHand.matrixWorldNeedsUpdate = true;
+    mcItem.geometry = extrudeIcon(itemIcon(it)); mcItem.matrix.identity(); mcItem.visible = true;
+    vmItem.visible = false; vmItem3D.visible = false; vmArm.visible = false;
+  }
+};// ===== i7-airdodge: harder for bots to bow you while you're mid-air =====
+// When a bot looses an arrow at a human who is off the ground (jumping, falling, gliding), the shot gets extra spread. Ground shots are unchanged.
+// extra spread is sized so the arrow lands ~`miss`/2 blocks off (gauss() std is 0.5) at any range, never below `spread` radians
+const AIRDODGE = { miss: 1.6, spread: 0.08, minAir: 2 };
+const _releaseBowAD = releaseBow;
+releaseBow = function (e, ...rest) {
+  const n0 = arrows.length;
+  const r = _releaseBowAD(e, ...rest);
+  if (e.isPlayer || arrows.length === n0) return r;
+  const t = e.ai && e.ai.t;
+  if (!t || !t.isPlayer || t.dead) return r;
+  const air = !t.onGround && !t.inWater && !t.inWeb;
+  if (!air || (t._adAirT || 0) < AIRDODGE.minAir) return r;
+  const a = arrows[arrows.length - 1];
+  if (!a || a.shooter !== e) return r;
+  const sp = Math.hypot(a.vx, a.vy, a.vz);
+  const k = Math.max(AIRDODGE.spread, AIRDODGE.miss / Math.max(1, Math.hypot(t.x - e.x, t.y - e.y, t.z - e.z)));
+  let dx = a.vx / sp + gauss() * k, dy = a.vy / sp + gauss() * k, dz = a.vz / sp + gauss() * k;
+  const n = Math.hypot(dx, dy, dz);
+  a.vx = dx / n * sp; a.vy = dy / n * sp; a.vz = dz / n * sp;
+  return r;
+};
+// count how long each human has been airborne (ticks) so a tiny step/bump doesn't count
+const _physicsTickAD = physicsTick;
+physicsTick = function (e, ...rest) {
+  const r = _physicsTickAD(e, ...rest);
+  if (e && e.isPlayer) e._adAirT = (!e.onGround && !e.inWater && !e.inWeb) ? (e._adAirT || 0) + 1 : 0;
+  return r;
+};
+// ===== i8-webequal: you crawl out of cobwebs as fast as the bots do =====
+// Bots drag themselves out of a web at 0.05 blocks/tick (i0q-webbed), even while eating or blocking.
+// A player walking in a web only managed ~0.027/tick (and less while using an item), so you were
+// about twice as slow. Now, whenever you move in a web, your step is topped up to the same 0.05/tick
+// in the direction you're moving. The 0.75 s web stun on entering a web is unchanged (bots wait that long too).
+const WEB_CRAWL = 0.05;
+const _physicsTickWE = physicsTick;
+physicsTick = function (e, ...rest) {
+  if (!e || !e.isPlayer || e.dead || !e.inWeb || e.sneaking || (e.stunT || 0) > tick) return _physicsTickWE(e, ...rest);
+  const x0 = e.x, z0 = e.z;
+  const r = _physicsTickWE(e, ...rest);
+  if (!e.inWeb) return r;
+  const dx = e.x - x0, dz = e.z - z0, d = Math.hypot(dx, dz);
+  if (d > 0.002 && d < WEB_CRAWL) {
+    const k = (WEB_CRAWL - d) / d;
+    e.inWeb = false; try { move(e, dx * k, 0, dz * k); } finally { e.inWeb = true; }
+  }
+  return r;
+};
+// ===== i9-mind: bots that read you, predict you, and think about the small stuff =====
+// Each bot keeps a little model of YOU while it fights you (melee range, not Mafia):
+//  - your strafe rhythm (how long you go one way before switching), your jump rhythm,
+//    and what you do right after you swing (back off? keep pushing?)
+//  - how much it TRUSTS that model (goes up when its reads land, down when you fool it)
+// With it, a bot sometimes "reads" you: it aims where it believes you'll be, not where you are,
+// and commits a swing at that belief. Be predictable and it hits you on your switch;
+// break your rhythm and it swings at air — its bar resets and it hesitates for a moment.
+// Keep fooling it and it stops trusting its reads; go back to a pattern and it picks it up again.
+// It also makes small decisions with a human reaction delay:
+//  - punish: you just swung at air → it steps in and hits while your bar is empty
+//  - space:  your bar is full and its isn't → it backs out of your reach so you whiff
+//  - bait:   both bars full → it hovers at the edge of reach waiting for you to commit
+//  - crit read: you're falling at it with a full bar → it side-steps your landing
+// CFG.botMind (default on) turns it all off.
+if (CFG.botMind === undefined) CFG.botMind = true;
+const MIND = { strafeMin: 0.05, maxSeg: 8, react: [7, 3] /* ticks at skill 0 → 1 */ };
+
+function mindOf(b, t) {
+  let M = b._mind;
+  if (!M || M.t !== t) M = b._mind = { t, seg: [], segDir: 0, segAge: 0, jumps: [], lastJumpT: -999, wasGround: true,
+    afterSwing: 0, trust: 0.45, reading: false, readT: 0, surprisedUntil: 0, intent: null, intentT: 0, decideT: 0,
+    pSw: t.swings || 0, pHit: t.mhits || 0, pWhiffT: -999, pSwingT: -999, belief: null, predRev: false, hitsRead: 0, fooled: 0,
+    spaceCD: 0, baitCD: 0, st: { belief: 0, rev: 0, commit: 0 } };
+  return M;
+}
+function mindStats(arr) {
+  if (arr.length < 3) return null;
+  const m = arr.reduce((a, v) => a + v, 0) / arr.length;
+  const sd = Math.sqrt(arr.reduce((a, v) => a + (v - m) * (v - m), 0) / arr.length);
+  return { m, sd, cv: sd / Math.max(1, m) };
+}
+// watch the target every tick: strafe segments, jumps, swings and whiffs
+function mindObserve(b, M, t) {
+  const dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+  const vl = t.vx * -uz + t.vz * ux, vf = t.vx * ux + t.vz * uz;
+  M.ux = ux; M.uz = uz; M.vl = vl; M.vf = vf;
+  const dir = vl > MIND.strafeMin ? 1 : vl < -MIND.strafeMin ? -1 : 0;
+  if (dir !== 0 && dir !== M.segDir) {
+    if (M.segDir !== 0 && M.segAge >= 2) { M.seg.push(M.segAge); if (M.seg.length > MIND.maxSeg) M.seg.shift(); }
+    M.segDir = dir; M.segAge = 0;
+  } else M.segAge++;
+  if (M.wasGround && !t.onGround && t.vy > 0.2) { if (M.lastJumpT > 0 && tick - M.lastJumpT < 60) { M.jumps.push(tick - M.lastJumpT); if (M.jumps.length > 6) M.jumps.shift(); } M.lastJumpT = tick; }
+  M.wasGround = t.onGround;
+  const sw = t.swings || 0, hit = t.mhits || 0;
+  if (sw > M.pSw) { if (hit === M.pHit) M.pWhiffT = tick; M.pSwingT = tick; }
+  M.pSw = sw; M.pHit = hit;
+  if (tick - (M.pSwingT || -99) <= 6) M.afterSwing = M.afterSwing * 0.9 + vf * 0.1;   // + = you back off after swinging
+}
+// where it believes you'll be in h ticks
+function mindPredict(M, t, h) {
+  const S = mindStats(M.seg);
+  let lat = M.vl * h, fwd = M.vf * h;
+  M.predRev = false;
+  if (S && S.cv < 0.4 && M.segDir !== 0) {
+    const left = S.m - M.segAge;                                   // ticks until it thinks you switch
+    if (left < h && left > -S.sd) { const m = Math.max(0, left); lat = M.vl * m - M.vl * (h - m) * 0.9; M.predRev = true; }
+  }
+  if (tick - (M.pSwingT || -99) <= 6 && Math.abs(M.afterSwing) > 0.05) fwd = M.afterSwing * h;
+  return { x: t.x - M.uz * lat + M.ux * fwd, z: t.z + M.ux * lat + M.uz * fwd };   // lateral axis = (-uz, ux)
+}
+
+const _aimAtMind = aimAt;
+aimAt = function (b, tx, ty, tz, precise) {
+  const M = b._mind;
+  if (M && M.belief && M.t && Math.hypot(tx - M.t.x, tz - M.t.z) < 3) { tx = M.belief.x; tz = M.belief.z; }
+  return _aimAtMind(b, tx, ty, tz, precise);
+};
+// a surprised bot doesn't swing for a moment
+const _attackMind = attack;
+attack = function (a, t, reach) {
+  if (!a.isPlayer && a._mind && a._mind.surprisedUntil > tick) return false;
+  return _attackMind(a, t, reach);
+};
+
+function mindSkip(b, t) {
+  if (!CFG.botMind || !game || game.mafia || game.countdown > 0 || b.dead || !b.ai || !t || t.dead || !t.isPlayer) return true;
+  if (b.using || b.inWeb || b._macePh || b._ely || b._elyDrop || (b.stunT || 0) > tick) return true;
+  if (b.ai.x && b.ai.x.plan && b.ai.x.plan !== 'fight') return true;
+  const k = b.held && b.held.k; if (k !== 'sword' && k !== 'axe') return true;
+  return false;
+}
+
+const _botTickMind = botTick;
+botTick = function (b) {
+  const t = b.ai && b.ai.t;
+  if (mindSkip(b, t)) { if (b._mind) b._mind.belief = null; return _botTickMind(b); }
+  const M = mindOf(b, t), sk = b.skill || 0.5;
+  mindObserve(b, M, t);
+  const dist = Math.hypot(t.x - b.x, t.z - b.z);
+  const react = Math.round(MIND.react[0] + (MIND.react[1] - MIND.react[0]) * sk);
+  // ---- should it try to read you right now? (re-thinks every 1-2 s) ----
+  if (--M.readT <= 0) {
+    const S = mindStats(M.seg), rhythmic = S && S.cv < 0.35;
+    M.reading = Math.random() < sk * (0.3 + 0.7 * M.trust) * (rhythmic ? 1 : 0.35);
+    M.readT = 20 + ((Math.random() * 20) | 0);
+  }
+  const surprised = M.surprisedUntil > tick;
+  M.belief = (M.reading && !surprised && dist < 5) ? mindPredict(M, t, react) : null;
+  if (M.belief && !M.predRev) M.belief = null;                       // only steer the aim when it expects you to switch; otherwise its normal aim
+  if (M.belief) { M.st.belief++; if (M.predRev) M.st.rev++; }
+  const swingsBefore = b.ticksSinceSwing;
+  _botTickMind(b);
+  if (b.dead || !b.in) return;
+  const swungNow = b.ticksSinceSwing === 0 && swingsBefore !== 0;
+  // ---- it read a switch and the hit landed: trust goes up ----
+  if (swungNow && M.belief && M.predRev && t.hurtTime >= 9) { M.trust = Math.min(0.95, M.trust + 0.08); M.hitsRead++; }
+  // ---- commit a swing at its belief (the real hit test still uses where you ACTUALLY are) ----
+  const cd = cooldown(b);
+  if (M.belief && M.predRev && !swungNow && cd >= 0.9 && Math.hypot(M.belief.x - b.x, M.belief.z - b.z) <= 3.0 && tick >= (M.commitCD || 0)) {
+    const L = b.look(), bx = [M.belief.x - 0.4, t.y, M.belief.z - 0.4, M.belief.x + 0.4, t.y + 1.9, M.belief.z + 0.4];
+    const r = rayBox(b.x, b.y + b.eyeH, b.z, L[0], L[1], L[2], bx);
+    if (r >= 0 && r <= 3.0 && Math.random() < 0.35 + 0.5 * sk) {
+      M.commitCD = tick + 10;
+      const hit = pickEntity(b, 3.0);
+      M.st.commit++;
+      if (hit && hit.m === t) { swing(b); b.swings++; if (attack(b, t, hit.dist)) { M.trust = Math.min(0.95, M.trust + 0.08); M.hitsRead++; } }           // you went where it thought: it lands
+      else {                                                                              // you fooled it: swings at air
+        swing(b); b.swings++; if (!COMBAT18) b.ticksSinceSwing = 0;
+        M.trust = Math.max(0.1, M.trust - 0.12); M.fooled++;
+        M.surprisedUntil = tick + 4 + ((Math.random() * 5) | 0);
+        M.reading = false; M.readT = 15 + ((Math.random() * 25) | 0);
+      }
+    }
+  }
+  if (surprised) { b.in = Object.assign({}, b.in, { f: b.in.f * 0.3, s: 0, jump: false }); b.sprinting = false; if (b.ai) { b.ai.ex += gauss() * 3; } return; }
+  // ---- micro decisions (re-decided with a reaction delay) ----
+  if (dist > 4.6) { M.intent = null; return; }
+  if (tick >= M.decideT) {
+    M.decideT = tick + react + ((Math.random() * 3) | 0);
+    const pcd = cooldown(t), roll = Math.random(), think = 0.25 + 0.7 * sk, activeFoe = tick - M.pSwingT < 60;   // only play spacing games with someone who's swinging
+    M.intent = null;
+    if (tick - M.pWhiffT <= react + 4 && pcd < 0.6 && cd >= 0.75 && roll < think) M.intent = 'punish';
+    else if (!t.onGround && tick - M.lastJumpT <= 14 && t.fallDistance > 0.3 && pcd > 0.9 && dist < 3.6 && roll < think * 0.8) M.intent = 'critread';
+    else if (activeFoe && tick >= M.spaceCD && pcd > 0.9 && cd < 0.7 && dist < 3.5 && roll < think * 0.7) { M.intent = 'space'; M.spaceCD = tick + 30 + ((Math.random() * 30) | 0); }
+    else if (activeFoe && tick >= M.baitCD && pcd > 0.9 && cd > 0.9 && dist > 2.7 && dist < 3.8 && roll < think * 0.35) { M.intent = 'bait'; M.baitCD = tick + 60 + ((Math.random() * 60) | 0); }
+    M.intentT = tick + (M.intent === 'bait' ? 10 + ((Math.random() * 12) | 0) : M.intent === 'punish' ? 8 : 6);
+    M.side = Math.random() < 0.5 ? -1 : 1;
+  }
+  if (!M.intent || tick > M.intentT) return;
+  const inp = b.in, prevIn = b.in, prevSpr = b.sprinting;
+  switch (M.intent) {
+    case 'punish': b.in = Object.assign({}, inp, { f: 1, s: inp.s * 0.4, jump: false }); b.sprinting = true; break;
+    case 'space':  b.in = Object.assign({}, inp, { f: dist < 3.3 ? -1 : 0, s: M.side * 0.8, jump: false }); b.sprinting = false; break;
+    case 'bait':   b.in = Object.assign({}, inp, { f: dist < 3.0 ? -0.6 : dist > 3.5 ? 0.5 : 0, s: M.side, jump: false }); b.sprinting = false; if (tick % 7 === 0) M.side = -M.side; break;
+    case 'critread': b.in = Object.assign({}, inp, { f: -0.5, s: M.side, jump: false }); b.sprinting = false; break;
+  }
+  if (!mindSafe(b, b.in.f, b.in.s)) { b.in = prevIn; b.sprinting = prevSpr; M.intent = null; }   // never step off an edge for a mind game
+};
+function mindSafe(b, f, s) {
+  if (!b.onGround || (f === 0 && s === 0)) return true;
+  const yr = b.yaw * DEG, mx = s * Math.cos(yr) - f * Math.sin(yr), mz = f * Math.cos(yr) + s * Math.sin(yr), ml = Math.hypot(mx, mz);
+  if (ml < 0.01) return true;
+  const look = 0.7 + Math.hypot(b.vx, b.vz) * 5;
+  return hasGroundBelow(b.x + mx / ml * look, b.y, b.z + mz / ml * look, 4) && !isLavaNear(b.x + mx / ml * look, b.y, b.z + mz / ml * look);
+}
+function isLavaNear(x, y, z) { return typeof B.LAVA !== 'undefined' && (getB(x, y, z) === B.LAVA || getB(x, y - 1, z) === B.LAVA); }
+// ===== j0-waterflow: water spreads like Minecraft (5 blocks), gets lower as it spreads, and drains when the source is gone =====
+// - A poured source spreads one ring every 10 ticks (0.5 s), up to 5 blocks out. Each ring sits lower than the last,
+//   and the surface slopes smoothly between them.
+// - It falls straight down over edges and spreads again where it lands.
+// - Take the source away (scoop it up) and the flowing water dries up ring by ring, the same speed it spread.
+// - Flowing water washes away cobwebs and flowers it runs into, and still hardens lava it touches.
+// Natural water from the map counts as source water. It only starts flowing if something next to it changes
+// (break the bank of a lake and it pours out, like MC).
+const WFLOW = { range: 5, every: 10, maxCells: 6000 };   // every: ticks per ring (10 = 0.5 s; user wanted a slower trickle)
+const WLVL = new Map();                // "x,y,z" -> 0 (falling) or 1..5 (flowing). Water NOT in here is source water.
+let WACT = new Set();                  // cells to re-check on the next flow step
+let _wfApplying = false;
+const wkey = (x, y, z) => x + ',' + y + ',' + z;
+const wReplace = id => id === 0 || id === B.WEB || (typeof PLANTS !== 'undefined' && PLANTS.has(id));
+const isWater = (x, y, z) => getB(x, y, z) === B.WATER;
+function wLevel(x, y, z) { const v = WLVL.get(wkey(x, y, z)); return v === undefined ? 0 : v; }      // source = 0
+function wHeight(x, y, z) { if (isWater(x, y + 1, z)) return 1; const v = WLVL.get(wkey(x, y, z)); return v ? 0.875 - v * 0.14 : 0.875; }
+// can water in this cell spread sideways? (not while it can still fall)
+function wCanSpread(x, y, z) { const below = getB(x, y - 1, z); if (below === 255) return true; if (wReplace(below)) return false; return below !== B.WATER || !WLVL.has(wkey(x, y - 1, z)); }
+function wActivate(x, y, z) { WACT.add(wkey(x, y, z)); for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) WACT.add(wkey(x + a, y + b, z + c)); }
+function wSet(x, y, z, lvl) {          // lvl null = remove flowing water
+  const k = wkey(x, y, z);
+  _wfApplying = true;
+  try {
+    if (lvl === null) { WLVL.delete(k); flowCells.delete(k); if (isWater(x, y, z)) setB(x, y, z, 0); }
+    else { if (!isWater(x, y, z)) setB(x, y, z, B.WATER); WLVL.set(k, lvl); flowCells.add(k); }
+  } finally { _wfApplying = false; }
+  markDirty(x, z); markDirty(x - 1, z); markDirty(x + 1, z); markDirty(x, z - 1); markDirty(x, z + 1);   // neighbours' slopes change too
+  wActivate(x, y, z);
+}
+function waterStep() {
+  if (!WACT.size) return;
+  const cells = WACT; WACT = new Set();
+  const changes = [];                                   // [x, y, z, level|null]
+  const seen = new Set();
+  for (const k of cells) {
+    const p = k.split(','), x = +p[0], y = +p[1], z = +p[2];
+    const id = getB(x, y, z);
+    if (id === B.WATER) {
+      if (WLVL.has(k)) {                                 // flowing water: is it still fed?
+        let want = null;
+        const cur = WLVL.get(k);
+        if (isWater(x, y + 1, z)) want = 0;              // water above → falling column
+        else if (cur > 0) {                              // flowing: only fed from a neighbour closer to the source (so it drains ring by ring)
+          let best = 99;
+          for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            if (!isWater(x + a, y, z + c) || !wCanSpread(x + a, y, z + c)) continue;
+            const l = wLevel(x + a, y, z + c); if (l < cur && l + 1 < best) best = l + 1;
+          }
+          if (best <= WFLOW.range) want = best;
+        }                                                // falling water with nothing above it dries up
+        if (want !== WLVL.get(k)) { changes.push([x, y, z, want]); seen.add(k); continue; }
+      }
+      // spread from this cell
+      const l = wLevel(x, y, z);
+      const below = getB(x, y - 1, z);
+      if (wReplace(below) && below !== 255) { const bk = wkey(x, y - 1, z); if (!seen.has(bk)) { changes.push([x, y - 1, z, 0]); seen.add(bk); } continue; }
+      if (!wCanSpread(x, y, z) || l >= WFLOW.range) continue;
+      for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + a, nz = z + c, nk = wkey(nx, y, nz), nid = getB(nx, y, nz);
+        if (nid === 255 || seen.has(nk)) continue;
+        if (wReplace(nid)) { changes.push([nx, y, nz, l + 1]); seen.add(nk); }
+        else if (nid === B.WATER && WLVL.has(nk) && WLVL.get(nk) > l + 1) { changes.push([nx, y, nz, l + 1]); seen.add(nk); }
+      }
+    } else if (WLVL.has(k)) { WLVL.delete(k); flowCells.delete(k); }      // something replaced it
+  }
+  if (WLVL.size > WFLOW.maxCells) for (let i = changes.length - 1; i >= 0; i--) if (changes[i][3] !== null && !WLVL.has(wkey(changes[i][0], changes[i][1], changes[i][2]))) changes.splice(i, 1);
+  for (const [x, y, z, l] of changes) {
+    if (l !== null && getB(x, y, z) !== B.WATER && !wReplace(getB(x, y, z))) continue;
+    wSet(x, y, z, l);
+  }
+  if (changes.length && typeof quenchLava === 'function') quenchLava();
+}
+
+// pouring: let the old code do its thing (lava, bot cooldowns, sounds), then take back its instant spread
+const _placeWaterFlow = placeWater;
+placeWater = function (x, y, z) {
+  const r = _placeWaterFlow(x, y, z);
+  if (!r) return r;
+  const k = wkey(x, y, z), flows = waterFlows.get(k);
+  if (flows) {
+    _wfApplying = true;
+    try { for (const [a, b, c] of flows) { const fk = wkey(a, b, c); if (flowCells.has(fk) && !WLVL.has(fk) && isWater(a, b, c)) { flowCells.delete(fk); setB(a, b, c, 0); } } }
+    finally { _wfApplying = false; }
+    waterFlows.delete(k);
+  }
+  if (isWater(x, y, z)) { WLVL.delete(k); flowCells.delete(k); wActivate(x, y, z); }
+  return r;
+};
+// any block change wakes up water next to it (break a lake's bank → it pours out; place a block in a flow → it re-routes)
+const _setBFlow = setB;
+setB = function (x, y, z, id) {
+  const r = _setBFlow(x, y, z, id);
+  if (r && !_wfApplying && state === 'play') {
+    const k = wkey(x, y, z);
+    if (id !== B.WATER && WLVL.has(k)) { WLVL.delete(k); flowCells.delete(k); }
+    if (id === B.WATER && !flowCells.has(k)) WLVL.delete(k);
+    wActivate(x, y, z);
+  }
+  return r;
+};
+let _wfT = 0;
+const _gameTickFlow = gameTick;
+gameTick = function () {
+  _gameTickFlow();
+  if (!game || (typeof NET !== 'undefined' && NET.role === 'client')) return;      // online guests get the host's blocks
+  if (++_wfT % WFLOW.every === 0) waterStep();
+};
+const _startGameFlow = startGame;
+startGame = function (...a) { WLVL.clear(); WACT = new Set(); return _startGameFlow(...a); };
+
+// lower water looks lower: each top corner sits at the average height of the water cells around it
+const _quadFlow = quad;
+quad = function (g, x, y, z, F, tile, sh, yTop) {
+  const n0 = g.p.length;
+  _quadFlow(g, x, y, z, F, tile, sh, yTop);
+  if (yTop === undefined || yTop === 1 || getB(x, y, z) !== B.WATER || !WLVL.size) return;
+  for (let k = 0; k < 4; k++) {
+    const c = F.c[k]; if (c[1] !== 1) continue;
+    let s = 0, n = 0, full = false;
+    for (const ox of [c[0] - 1, c[0]]) for (const oz of [c[2] - 1, c[2]]) {
+      const cx = x + ox, cz = z + oz; if (!isWater(cx, y, cz)) continue;
+      const h = wHeight(cx, y, cz); if (h >= 1) { full = true; break; } s += h; n++;
+    }
+    g.p[n0 + k * 3 + 1] = y + (full ? 1 : n ? s / n : yTop);
+  }
+};
+// ===== j1-combohelp: keeping a combo going is SLIGHTLY easier (for you only) =====
+// Why combos kept dying: after a hit the target has i-frames, and your next hit only counts once they're down to 10.
+// Your bar is full a tick or two BEFORE that, so clicking the moment it was full hit nothing AND reset your bar.
+// - Hit buffer: a full-charge click on a bot whose i-frames end within 3 ticks is held and lands the moment it can
+//   (as long as you're still aiming at him). Your bar is not wasted.
+// - Flinch: a bot you hit can't swing back at you for a moment: 6 ticks on your first hit, 8 once you're comboing (2+).
+//   That's still shorter than your own recharge (~10 ticks), so you have to keep your timing tight.
+// - Combo reach: while your combo is alive (hit again within 1.25 s) your reach is 3.25 instead of 3.0.
+// Your combo still breaks the moment you get hit. CFG.comboHelp = false turns it all off.
+if (CFG.comboHelp === undefined) CFG.comboHelp = true;
+const COMBO_HELP = { flinch1: 6, flinchCombo: 8, reach: 0.25, window: 25, buffer: 3 };
+const comboAlive = p => CFG.comboHelp && p && p.combo >= 1 && tick - (p._lastComboHitT || -999) <= COMBO_HELP.window;
+let comboQ = null;                                                   // { t, until } a held click on an i-framed bot
+const _attackComboHelp = attack;
+attack = function (a, t, reach) {
+  if (!a.isPlayer && a._flinchUntil > tick && t === player) return false;          // flinching: can't swing back at you yet
+  if (a === player && CFG.comboHelp && t && !t.isPlayer && !t.dead && !comboQ && t.invul > 10 && t.invul <= 10 + COMBO_HELP.buffer && cooldown(a) >= 0.9) {
+    comboQ = { t, until: tick + COMBO_HELP.buffer + 1 };                            // hold it; don't burn the bar on i-frames
+    return false;
+  }
+  const r = _attackComboHelp(a, t, reach);
+  if (r && a === player && CFG.comboHelp && t && !t.isPlayer) {
+    a._lastComboHitT = tick;
+    t._flinchUntil = tick + (a.combo >= 2 ? COMBO_HELP.flinchCombo : COMBO_HELP.flinch1);
+  }
+  return r;
+};
+const _pickEntityComboHelp = pickEntity;
+pickEntity = function (e, reach, ...rest) {
+  if (e === player && reach === 3.0 && comboAlive(e)) reach += COMBO_HELP.reach;
+  return _pickEntityComboHelp(e, reach, ...rest);
+};
+const _gameTickComboHelp = gameTick;
+gameTick = function () {
+  _gameTickComboHelp();
+  const q = comboQ; if (!q) return;
+  if (!player || player.dead || q.t.dead || tick > q.until || !game) { comboQ = null; return; }
+  if (q.t.invul > 10) return;
+  comboQ = null;
+  const h = pickEntity(player, 3.0);
+  if (h && h.m === q.t) { swing(player); attack(player, q.t, h.dist); }
+};
+const _startGameComboHelp = startGame;
+startGame = function (...a) { comboQ = null; return _startGameComboHelp(...a); };
+// ===== j2-heavyweb: a bot webbed at feet AND head actually fights its way out =====
+// Before: fully webbed bots (often against a wall) just slid sideways and got cooked.
+// Now, after a short reaction (0.2-0.4 s), in this order:
+//  1. water bucket → pours it on the head web, then the feet web (water washes webs away) and grabs it back after
+//  2. golden apples → chugs them (up to 3 in a row) whenever it has no absorption left or is hurt; doesn't cancel mid-bite
+//  3. after 1.5 s still stuck → cuts the webs with its sword (head first) at normal mining speed, visibly swinging
+//  4. otherwise holds its shield up at you
+// It remembers how long it's been stuck until it is fully out, and once it starts cutting it cuts the feet webs too.
+// It does NOT crawl out of a full web any more (it's properly stuck). Once only the feet are webbed, the normal
+// crawl takes over, and that crawl is slower now (0.03 blocks/tick, was 0.05 — set in i0q-webbed).
+// Not in Mafia. CFG.heavyWeb = false turns it off.
+if (CFG.heavyWeb === undefined) CFG.heavyWeb = true;
+const HW = { react: [4, 8], maxApples: 3, cutAfter: 30 };
+function hwCells(b) {                                   // web cells in the bot's box, head row first
+  const box = b.box(), fy = Math.floor(b.y + 0.01), out = [];
+  for (const y of [fy + 1, fy]) for (let x = Math.floor(box[0]); x <= Math.floor(box[3] - 0.001); x++) for (let z = Math.floor(box[2]); z <= Math.floor(box[5] - 0.001); z++) if (getB(x, y, z) === B.WEB) out.push({ x, y, z, id: B.WEB });
+  return out;
+}
+const _botTickHeavyWeb = botTick;
+botTick = function (b) {
+  const on = CFG.heavyWeb && game && !game.mafia && !b.dead && b.ai && b.inWeb && game.countdown <= 0 && !(b.stunT > tick);
+  const sp = on ? webSpots(b) : null;
+  const cutting = on && sp.feet && b._hw2 && b._hw2.t > HW.cutAfter;      // once it's cutting, it finishes the job instead of crawling deeper
+  if (!on || !(sp.feet && sp.head) && !cutting) {
+    if (b._hw2 && (!on || !b.inWeb)) { if (b.using === 'eat' && b._hw2.eating) { b.using = null; b.useT = 0; } b._hw2 = null; }   // memory kept until it's out
+    return _botTickHeavyWeb(b);
+  }
+  const H = b._hw2 || (b._hw2 = { t: 0, react: HW.react[0] + ((Math.random() * (HW.react[1] - HW.react[0] + 1)) | 0), ate: 0, wCD: 0 });
+  H.t++;
+  b.sprinting = false; b.sneaking = false; b.in = { f: 0, s: 0, jump: false };
+  const { e: foe, d } = nearestEnemy(b), near = foe && d < 10;
+  if (H.t < H.react) { if (near) aimAt(b, foe.x, foe.y + 1.2, foe.z); return; }
+  // ---- keep eating: no cancelling, even if you're in its face ----
+  if (b.using === 'eat') {
+    const g = slotWhere(b, it => it.k === 'gapple' && it.n > 0);
+    if (g < 0) { b.using = null; b.useT = 0; H.eating = false; }
+    else {
+      if (b.sel !== g) holdSlot(b, g);
+      if (near) aimAt(b, foe.x, foe.y + 1.2, foe.z);
+      b.useT++; if (b.useT % 4 === 0) sfx('eat', b.x, b.y, b.z, 0.7);
+      if (b.useT >= 32) { eatGapple(b); H.ate++; if (b.using === 'eat') { b.using = null; b.useT = 0; } H.eating = false; }
+      return;
+    }
+  }
+  const drop = () => { if (b.shieldUp) lowerShield(b); };
+  // ---- 1. water ----
+  const full = slotWhere(b, it => it.k === 'bucket' && it.full);
+  if (full >= 0 && tick >= H.wCD) {
+    for (const c of hwCells(b)) {
+      drop(); lookAt(b, c.x + 0.5, c.y + 0.5, c.z + 0.5, 60);
+      if (placeWater(c.x, c.y, c.z)) {
+        holdSlot(b, full); b.inv[full].full = false; setHeldVisual(b); swing(b);
+        if (b.ai.x) b.ai.x.water = { x: c.x, y: c.y, z: c.z, at: tick + 18 };
+        H.wCD = tick + 20; return;
+      }
+    }
+    H.wCD = tick + (b._bkf && b._bkf.slot === full ? 1 : 20);   // still taking the bucket out (j9): try again next tick; couldn't pour (cooldown etc.): try the rest meanwhile
+  }
+  // ---- 2. chug gapples ----
+  const g = slotWhere(b, it => it.k === 'gapple' && it.n > 0);
+  if (g >= 0 && H.ate < HW.maxApples && (b.absorption <= 0 || b.health < 16)) {
+    drop(); holdSlot(b, g); b.using = 'eat'; b.useT = 0; H.eating = true; return;
+  }
+  // ---- 3. cut out with the sword ----
+  if (H.t > HW.cutAfter) {
+    const c = hwCells(b)[0];
+    if (c) {
+      drop();
+      const swd = slotWhere(b, it => it.k === 'sword' || it.k === 'axe'); if (swd >= 0 && b.sel !== swd) holdSlot(b, swd);
+      lookAt(b, c.x + 0.5, c.y + 0.5, c.z + 0.5, 60);
+      if (tick % 4 === 0) swing(b);
+      _tickMiningWebRules(b, c);
+      return;
+    }
+  }
+  // ---- 4. guard ----
+  if (near) aimAt(b, foe.x, foe.y + 1.2, foe.z);
+  if (near && d < 7 && b.shield && tick >= (b.shieldCD || 0)) {
+    if (b.ai.weaponSlot >= 0 && b.sel !== b.ai.weaponSlot) holdSlot(b, b.ai.weaponSlot);
+    b.shieldUp = true; b.shieldT = (b.shieldT || 0) + 1;
+  }
+};
+// ===== j3-macebait: bots aren't fooled by "holding a sword, swap to mace at the last second" =====
+// i0p-macedodge only counted someone as a mace diver if the mace was IN HAND, so you could glide or drop in
+// holding something else, switch to the mace at the last moment and get a free smash.
+// Now anyone who CARRIES a mace (any slot) counts as a diver while gliding in, or once they've fallen more than
+// 2 blocks (so a normal jump crit with a mace in your bag doesn't make bots dodge every hop).
+const hasMaceAnywhere = m => !!(m.inv && m.inv.some(it => it && it.k === 'mace')) || !!(m.offArr && m.offArr.some(it => it && it.k === 'mace'));   // hotbar or offhand
+const _gameTickMaceBait = gameTick;
+gameTick = function () {
+  const t0 = tick; _gameTickMaceBait();
+  if (tick === t0 || !CFG.botDodge) return;
+  for (const o of mobs) {
+    if (o.dead || o.onGround || o.inWater || o.inWeb || DIVERS.includes(o)) continue;
+    if (o.held && o.held.k === 'mace') continue;                     // already handled by i0p
+    if (!hasMaceAnywhere(o)) continue;
+    if ((o.gliding && o.vy < 0.3) || (o.vy < -0.12 && (o.fallDistance || 0) > 2)) DIVERS.push(o);
+  }
+};
+// ===== j4-macedmg: mace smash damage done the Minecraft way =====
+// Replaces the old "0.6 hearts per block, armour ignored, bots x2, teams x2" smash.
+//  1. Base: 6 HP for a full swing (scaled by the attack bar like any hit).
+//  2. Smash only when you've fallen MORE than 1.5 blocks (otherwise it's a normal 6-damage hit, no Density).
+//  3. Fall bonus: +4 HP per block for the first 3 blocks, +2 HP per block for blocks 4-8, +1 HP per block after that (no cap).
+//  4. Enchantments (one or the other): Density I-V = +0.5 HP x level x blocks fallen;
+//     Breach I-IV = the target's armour points count 15% less per level (Breach IV = 60% less). Toughness is unchanged.
+//  5. Crit: a falling smash is a crit; it multiplies Base + Fall + Density by the game's crit multiplier (x1.3 here,
+//     since crits were made weaker on request; vanilla is x1.5).
+//  6. Armour: standard MC defense/toughness formula, reduction = min(20, max(def/5, def - 4*dmg/(toughness+8))) / 25,
+//     then Protection as usual.
+// Settings -> "Mace enchant" picks the enchant for every mace (yours and the bots'). Bot elytra drops are still capped
+// at 7 blocks (i0m). The shield still blocks a smash from above (i0w).
+if (CFG.maceEnch === undefined) CFG.maceEnch = 'none'; DEF.maceEnch = 'none';
+const MACE_CRIT = 1.3;
+const MACE_BOOST = 1.35;                     // asked for more mace damage: +35% on the whole smash (before armour)
+function maceEnchOf(a) {
+  const s = (a && a.held && a.held.ench) || CFG.maceEnch || 'none';
+  return { density: s[0] === 'd' ? +s[1] : 0, breach: s[0] === 'b' ? +s[1] : 0 };
+}
+function maceFallBonus(f) { if (f <= 1.5) return 0; return Math.min(f, 3) * 4 + clamp(f - 3, 0, 5) * 2 + Math.max(0, f - 8); }
+function maceSmashCalc(a, t, fall, cd, crit) {
+  const E = maceEnchOf(a), smash = fall > 1.5;
+  const base = 6 * (0.2 + cd * cd * 0.8);
+  const fb = smash ? maceFallBonus(fall) : 0, dens = smash ? 0.5 * E.density * fall : 0;
+  const pre = (base + fb + dens) * (crit ? MACE_CRIT : 1) * MACE_BOOST;
+  let red = 0, fin = pre;
+  const A = t && ARMOR[t.armor];
+  if (A && A.pts > 0) {
+    const def = A.pts * (1 - 0.15 * E.breach);
+    red = Math.min(20, Math.max(def / 5, def - 4 * pre / (A.tough + 8))) / 25;
+    fin = afterProt(pre * (1 - red), t.prot * 4);
+  }
+  return { base, fb, dens, crit, pre, red, fin, density: E.density, breach: E.breach };
+}
+let _maceCtx = null;
+const _attackMaceDmg = attack;
+attack = function (a, t, reach) {
+  if (!(a && a.held && a.held.k === 'mace' && !a.onGround && a.fallDistance > 1.5)) return _attackMaceDmg(a, t, reach);
+  const cd = cooldown(a), crit = isCrit(a, cd > 0.9) || (CFG.crits && a.fallDistance > 1.5 && !a.inWater);
+  const prev = _maceCtx; _maceCtx = { a, t, cd, crit };
+  try { return _attackMaceDmg(a, t, reach); } finally { _maceCtx = prev; }
+};
+// 90-v3 tops the hit up to smashTotal(fall) (as damage AFTER armour), so this is where the formula plugs in
+smashTotal = function (fall) {
+  if (_maceCtx) { const C = maceSmashCalc(_maceCtx.a, _maceCtx.t, fall, _maceCtx.cd, _maceCtx.crit); _maceCtx.last = C; return C.fin; }
+  // HUD "Smash ready": the same numbers the hit will use, against the enemy you're about to land on (their armour counts)
+  const t = player ? maceAimTarget() : null;
+  return maceSmashCalc(player, t, fall, player ? cooldown(player) : 1, maceCritNow(player)).fin;
+};
+const maceCritNow = a => !!a && (isCrit(a, cooldown(a) > 0.9) || (CFG.crits && a.fallDistance > 1.5 && !a.inWater));
+// who the smash will land on: the enemy below / closest under you, else the one under your crosshair
+function maceAimTarget() {
+  const p = player; let best = null, bd = 1e9;
+  for (const m of mobs) {
+    if (m === p || m.dead || (m.team === p.team && !CFG.friendlyFire) || m.team === p.team) continue;
+    const h = Math.hypot(m.x - p.x, m.z - p.z); if (h < 6 && m.y < p.y + 0.5 && h < bd) { bd = h; best = m; }
+  }
+  if (best) return best;
+  const d = p.look(); let ba = 0.12;
+  for (const m of mobs) {
+    if (m === p || m.dead || m.team === p.team) continue;
+    const vx = m.x - p.x, vy = m.y + 0.9 - p.y - p.eyeH, vz = m.z - p.z, L = Math.hypot(vx, vy, vz); if (L > 60) continue;
+    const ang = Math.acos(clamp((vx * d[0] + vy * d[1] + vz * d[2]) / L, -1, 1)); if (ang < ba) { ba = ang; best = m; }
+  }
+  return best;
+}
+const _drawHUDMaceDmg = drawHUD;
+drawHUD = function (a) {
+  _drawHUDMaceDmg(a);
+  if (state !== 'play' || !game || !player || player.dead || !(player.held && player.held.k === 'mace') || player.onGround || maceHeight(player) <= 1.5) return;
+  const t = maceAimTarget();
+  txt(t ? `on ${t.name}${ARMOR[t.armor] && ARMOR[t.armor].pts > 0 ? ' (after their armour)' : ''}` : 'no armour (no target)', W / 2, H / 2 + 66, 15, 'rgba(255,200,140,0.85)', 'center');
+};
+// settings row: Mace enchant
+(function () {
+  const opts = [['none', 'None'], ['d1', 'Density I'], ['d2', 'Density II'], ['d3', 'Density III'], ['d4', 'Density IV'], ['d5', 'Density V'],
+    ['b1', 'Breach I'], ['b2', 'Breach II'], ['b3', 'Breach III'], ['b4', 'Breach IV']];
+  for (const sec of MENU) { const i = sec.rows.findIndex(x => x[0] === 'botMace' || x[0] === 'mace'); if (i >= 0) { sec.rows.splice(i + 1, 0, ['maceEnch', 'Mace enchant (Density = more per block fallen, Breach = ignores armour)', 'ch', opts]); break; } }
+})();
+// the crit streak bonus (f8) is for sword combos: it doesn't stack on a smash (strength potions still do)
+const _dealDamageMaceDmg = dealDamage;
+dealDamage = function (t, amt, src) {
+  if (!_maceCtx || !src || src.att !== _maceCtx.a || !(src.att._streakMul > 1)) return _dealDamageMaceDmg(t, amt, src);
+  const m = src.att._streakMul; src.att._streakMul = 1;
+  try { return _dealDamageMaceDmg(t, amt, src); } finally { src.att._streakMul = m; }
+};
+// ===== j5-aerial: bots take the fight into the air =====
+// - Dogfights: when you're gliding with an elytra (or way up in the air), a bot that has an elytra launches with a rocket
+//   and chases you: it steers after where you're heading, climbs when you're above it, rockets to catch up,
+//   and swings its sword when it gets in reach. If it ends up above you while you're grounded, it folds its wings and
+//   drops on you with the mace. Bots get 8 rockets instead of 4 for this.
+// - Intercepts: when you're launched/jumping high near a bot (wind charge, pillar drop...), a bot with wind charges
+//   launches itself straight up to meet you, then fights you mid-air (sword, or mace if it ends up above you).
+// Not in Mafia. Settings -> "Bots fight in the air" turns it off.
+if (CFG.botAerial === undefined) CFG.botAerial = true; DEF.botAerial = true;
+const AIR = { rockets: 8, dogMax: 400, boostCD: 26, interceptCD: 160 };
+const airHeight = m => m.y - groundBelowY(m);
+const inAirFight = t => t && !t.dead && !t.inWater && (t.gliding || (!t.onGround && airHeight(t) > 4));
+const _startGameAerial = startGame;
+startGame = function (...a) {
+  const r = _startGameAerial(...a);
+  if (game && CFG.botAerial) for (const m of mobs) { m._dog = null; if (m._botEly) m._elyRk = Math.max(m._elyRk || 0, AIR.rockets); }
+  return r;
+};
+G.startGame = startGame;
+function dogEnd(b) { b._dog = null; b.gliding = false; b.boostUntil = 0; if (b.ai && b.ai.weaponSlot >= 0) holdSlot(b, b.ai.weaponSlot); }
+function dogFly(b, t) {
+  const D = b._dog, age = tick - D.t0;
+  if (!t || t.dead || b.inWater || b.inWeb || b.stunT > tick || age > AIR.dogMax || (b.onGround && age > 8)) return dogEnd(b);
+  if (b.using) { b.using = null; b.useT = 0; }
+  if (b.shieldUp) lowerShield(b);
+  b.in = { f: 0, s: 0, jump: false }; b.sprinting = false;
+  if (!b.gliding && !b.onGround) { b.gliding = true; b.glideT = 0; }
+  // target landed a while ago and we're above them: fold the wings and smash
+  if (!inAirFight(t)) { D.calm = (D.calm || 0) + 1; } else D.calm = 0;
+  const lead = clamp(Math.hypot(t.x - b.x, t.z - b.z) / 2.2, 2, 12);
+  const px = t.x + t.vx * lead, py = t.y + t.vy * lead * 0.5, pz = t.z + t.vz * lead;
+  const dx = px - b.x, dy = py + 0.9 - (b.y + b.eyeH), dz = pz - b.z, hd = Math.hypot(dx, dz);
+  const mi = b.inv.findIndex(i => i && i.k === 'mace');
+  if (D.calm > 10 && b.y - t.y > 3.5 && hd < 3 + Math.hypot(b.vx, b.vz) * 3 && mi >= 0) {
+    b.gliding = false; b.boostUntil = 0; b.vx *= 0.3; b.vz *= 0.3; b.vy = Math.min(b.vy, -0.1);
+    b.apexY = b.y; b.fallDistance = 0; b._dog = null; b._elyDrop = true;
+    if (typeof rollDive === 'function') { b._macePh = 'dive'; rollDive(b, t); }
+    return;
+  }
+  if (D.calm > 60) return dogEnd(b);                                       // they're not coming back up: glide down
+  // steer: yaw after the lead point, pitch to match their height (climb if below, dive to close in if above)
+  const yawTo = Math.atan2(-dx, dz) / DEG, pitchTo = clamp(-Math.atan2(dy, Math.max(hd, 0.5)) / DEG, -50, 45);
+  b.yaw += clamp(wrapDeg(yawTo - b.yaw), -10 - 8 * (b.skill || 0.5), 10 + 8 * (b.skill || 0.5));
+  b.pitch += clamp(pitchTo - b.pitch, -7, 7);
+  const sp = Math.hypot(b.vx, b.vy, b.vz), dist = Math.hypot(t.x - b.x, t.y - b.y, t.z - b.z);
+  if (b._elyRk > 0 && tick >= (D.boostCD || 0) && tick >= (b.boostUntil || 0) && ((dist > 7 && sp < 1.1) || (t.y - b.y > 4 && b.vy < 0.2))) {
+    elyBoost(b); D.boostCD = tick + AIR.boostCD;
+  }
+  // in reach: hit them (sword normally, mace if we're dropping onto them)
+  if (dist < 3.6) {
+    const wantMace = mi >= 0 && b.y - t.y > 2 && b.vy < -0.3;
+    const slot = wantMace ? mi : b.ai.weaponSlot; if (slot >= 0 && b.sel !== slot) holdSlot(b, slot);
+    const ex = t.x - b.x, ey = t.y + 0.9 - (b.y + b.eyeH), ez = t.z - b.z;
+    b.yaw = Math.atan2(-ex, ez) / DEG; b.pitch = clamp(-Math.atan2(ey, Math.hypot(ex, ez)) / DEG, -90, 90);
+    const hit = pickEntity(b, 3.0);
+    if (hit && hit.m === t && cooldown(b) >= 0.85) { swing(b); b.swings++; attack(b, t, hit.dist); }
+  } else if (b.ai.weaponSlot >= 0 && b.sel !== b.ai.weaponSlot) holdSlot(b, b.ai.weaponSlot);
+}
+const _botTickAerial = botTick;
+botTick = function (b) {
+  if (!CFG.botAerial || !game || game.mafia || b.dead || !b.ai || game.countdown > 0) { if (b._dog && b.dead) b._dog = null; return _botTickAerial(b); }
+  const t = b.ai.t;
+  if (b._dog) return dogFly(b, t);
+  _botTickAerial(b);
+  if (!t || t.dead || b._ely || b._macePh || b.using || b.inWeb || b.inWater || b.stunT > tick || (b.ai.x && b.ai.x.plan && b.ai.x.plan !== 'fight')) return;
+  const hp = b.health + b.absorption; if (hp < 7) return;
+  const sk = b.skill || 0.5, d = Math.hypot(t.x - b.x, t.z - b.z), up = t.y - b.y;
+  // ---- dogfight: they're flying ----
+  if (b._botEly && b._elyRk > 0 && b.onGround && inAirFight(t) && d < 40 && tick >= (b._dogCD || 0)) {
+    if (Math.random() < 0.04 + 0.06 * sk && elySkyClear(b.x, b.y, b.z, 6)) {
+      b._dog = { t0: tick, boostCD: 0 }; b._dogCD = tick + 200 + ((Math.random() * 200) | 0);
+      b.y += 0.6; b.vy = 0.3; b.onGround = false; b.pitch = -50; b.yaw = Math.atan2(-(t.x - b.x), t.z - b.z) / DEG;
+      elyBoost(b); return;
+    }
+  }
+  // ---- intercept: they're up in the air close by: wind-charge up to meet them ----
+  if (b.onGround && !t.gliding && !t.onGround && up > 2.5 && up < 11 && d < 5 && t.vy < 0.35 && tick >= (b._icCD || 0) &&
+      b.inv.some(i => i && i.k === 'wind' && i.n > 0) && typeof botThrowWind === 'function' && Math.random() < 0.15 + 0.35 * sk) {
+    b._icCD = tick + AIR.interceptCD;
+    if (botThrowWind(b, 89)) { b._icUntil = tick + 40; }
+    return;
+  }
+  // ---- mid-air after an intercept: keep facing them and swing when in reach (mace if we're the one above and falling) ----
+  if (b._icUntil > tick && !b.onGround) {
+    const mi = b.inv.findIndex(i => i && i.k === 'mace');
+    const wantMace = mi >= 0 && b.y - t.y > 1.5 && b.vy < -0.1 && maceHeight(b) > 1.5;
+    const slot = wantMace ? mi : b.ai.weaponSlot; if (slot >= 0 && b.sel !== slot) holdSlot(b, slot);
+    aimAt(b, t.x + t.vx, t.y + 0.9, t.z + t.vz, true);
+    b.in = Object.assign({}, b.in, { f: d > 0.8 ? 1 : 0 });
+    const hit = pickEntity(b, 3.0);
+    if (hit && hit.m === t && cooldown(b) >= 0.85 && b.swingT <= 0) { swing(b); b.swings++; attack(b, t, hit.dist); }
+  }
+};
+(function () { for (const sec of MENU) { const i = sec.rows.findIndex(x => x[0] === 'botElytra'); if (i >= 0) { sec.rows.splice(i + 1, 0, ['botAerial', 'Bots fight in the air (elytra dogfights, wind-charge intercepts)', 'tg']); break; } } })();
+// ===== j6-gapsat: golden apple hearts stack up to 4 apples, and saturation is shown =====
+// - Each golden apple still adds 2 extra (gold) hearts on top of what you have, but only the first 4 apples stack:
+//   once you have 8 apple hearts, eating more gives no more extra hearts (it still heals and feeds you).
+//   A totem's hearts don't count toward the 4 (i0zd keeps those separate). Applies to bots too.
+// - Saturation (the hidden food buffer that drains before your shanks, golden apple = +9.6) is drawn as a gold outline
+//   over the hunger shanks, one shank per 2 saturation, so you can see how long until you start getting hungry.
+const GAP_STACK = { apples: 4, perApple: 4 };
+const _eatGappleCap = eatGapple;
+eatGapple = function (e, ...rest) {
+  const a0 = e.absorption || 0, tot = e._totemAmt || 0, appleBefore = Math.max(0, a0 - tot);
+  const r = _eatGappleCap(e, ...rest);
+  const room = Math.max(0, GAP_STACK.apples * GAP_STACK.perApple - appleBefore);
+  if ((e.absorption || 0) > a0 + room) e.absorption = a0 + room;
+  return r;
+};
+const _drawHUDSat = drawHUD;
+drawHUD = function (a) {
+  _drawHUDSat(a);
+  const p = player;
+  if (state !== 'play' || !p || p.dead || CFG.hunger === false || p.foodSat === undefined || p.foodSat <= 0 || (game && game.prep)) return;
+  const g = hctx;
+  if (!g) return;
+  const gs = clamp(Math.floor(Math.min(W / 300, H / 230)), 2, 4);
+  const hw = 182 * gs, hh = 22 * gs, hx = Math.round((W - hw) / 2), hy = H - hh - 4, hpY = hy - 11 * gs;
+  const sat = Math.ceil(p.foodSat);
+  g.save();
+  g.strokeStyle = 'rgba(255,214,64,0.95)'; g.lineWidth = Math.max(1, gs * 0.75);
+  for (let i = 0; i < 10; i++) {
+    const v = sat - i * 2; if (v <= 0) break;
+    const x = hx + hw - (i + 1) * 8 * gs - gs, w = (v >= 2 ? 9 : 5) * gs;
+    g.strokeRect(x + (v >= 2 ? 0 : 4 * gs) + gs * 0.4, hpY + gs * 0.4, w - gs * 0.8, 8 * gs - gs * 0.8);
+  }
+  g.restore();
+};
+// ===== j7-smoothmace: smooth, heavy-feeling smash; the victim gets launched =====
+// User: the heavy smash "lags when hit and then jumps". That was i3's hit-stop (the whole game froze 70-170 ms),
+// a springy camera slam, the attacker bouncing back up off the target's head and a rubbery squash & stretch.
+// Now:
+//  - no freeze, no rebound for the attacker (you land on them), gentle camera dip + short shake
+//  - the person you smash FLIES UP, more the more damage it did (about 1.5 blocks for a small smash up to ~7 for a huge one),
+//    pushed a little away from you; they can't hit back until they land (combo lock) and the launch never causes fall damage
+//  - a new layered smash sound: deep thump, a ringing metal clang from the mace head and a dusty rumble
+//  - mace head (Thor's-hammer style) drawn ~10% bigger
+// The bounce mace mode (Settings) still bounces YOU up as before.
+const SMOOTH = { launchMin: 0.42, launchPerHp: 0.02, launchMax: 1.2, push: 0.35 };
+let _smashOn = null;                                                    // { a, t, hp0 } during a mace smash
+const _heavySmashSmooth = heavySmash;
+heavySmash = function (a, t, h) {
+  const vy = a.vy, og = a.onGround;
+  _heavySmashSmooth(a, t, h);
+  HS.until = 0;                                                         // no hit-stop
+  smashCam.delay = 0; smashCam.k *= 0.45;                               // softer camera
+  if (a._sq) a._sq = null;                                              // no rubbery stretch on the attacker
+  if (t._sq) t._sq.k *= 0.5;
+  if (CFG.maceMode !== 'bounce') { a.vy = Math.min(vy, 0.05); a.onGround = og; }   // no rebound off their head
+};
+// replace the old smash boom (the 90-v3 'smash' sfx is muted during a smash so it isn't doubled)
+smashSound = function (x, y, z, k, bounce, delaySec) {
+  if (typeof tone2 !== 'function' || !player) return;
+  const d = Math.hypot(player.x - x, player.y - y, player.z - z), v = clamp(1 - d / 34, 0, 1) * Math.min(1.25, 0.6 + k * 0.5);
+  if (v <= 0.02) return;
+  tone2('sine', 62, 28, 0.8, 1.0 * v);                                  // deep body thump
+  tone2('triangle', 128, 52, 0.22, 0.45 * v);                           // punch
+  noise2(0.05, 0.5 * v, 'highpass', 4200, 2600, 0.6);                   // sharp impact crack
+  tone2('triangle', 930, 905, 0.55, 0.06 * v, 0.005, [['bandpass', 930, 12]]);   // metal clang of the head:
+  tone2('triangle', 1412, 1390, 0.42, 0.04 * v, 0.005, [['bandpass', 1412, 14]]); //   two inharmonic partials
+  tone2('sine', 2215, 2190, 0.28, 0.018 * v, 0.005);
+  noise2(0.9, 0.55 * v, 'lowpass', 700, 90, 0.9);                      // ground rumble + debris
+  noise2(0.35, 0.22 * v, 'bandpass', 1800, 600, 0.7, 0.06);            // gravel scatter
+  if (bounce) tone2('sine', 170, 560, 0.26, 0.14 * v, 0.05);
+};
+const _sfxSmooth = sfx;
+sfx = function (name, ...rest) { if (name === 'smash' && _smashOn) return; return _sfxSmooth(name, ...rest); };
+const _attackSmooth = attack;
+attack = function (a, t, reach) {
+  const smash = a && a.held && a.held.k === 'mace' && !a.onGround && a.fallDistance > 1.5 && t;
+  if (!smash) return _attackSmooth(a, t, reach);
+  const prev = _smashOn, prevHp = t.health + t.absorption; _smashOn = { a, t, hp0: prevHp };
+  let r;
+  try { r = _attackSmooth(a, t, reach); } finally { _smashOn = prev; }
+  if (r && !t.dead) launchVictim(a, t, prevHp - (t.health + t.absorption));
+  return r;
+};
+function launchVictim(a, t, dmg) {
+  if (dmg <= 0.5 || (t.shieldUp && typeof isBlocking === 'function' && isBlocking(t))) return;
+  const up = clamp(SMOOTH.launchMin + dmg * SMOOTH.launchPerHp, SMOOTH.launchMin, SMOOTH.launchMax) * (1 - (t.kbRes || 0) * 0.5);
+  const dx = t.x - a.x, dz = t.z - a.z, dd = Math.hypot(dx, dz) || 1;
+  t.vy = Math.max(t.vy, up); t.onGround = false;
+  t.vx += dx / dd * SMOOTH.push; t.vz += dz / dd * SMOOTH.push;
+  t.comboAir = true; t.comboAirT = tick;                                // can't swing back mid-flight
+  t.windSafe = true; t.windSafeT = tick;                                // the launch never causes fall damage
+  if (t.stunT > tick) t.hitStun = Math.max(t.hitStun || 0, 2);
+  burst(t.x, t.y + 0.4, t.z, 10, ['#ffffff', '#e8e0d0'], 2.2, 0.4, 0.06, 0, -1);
+}
+// aerial battles: "can't be hit high in the air" only protects you from people on the ground, not from someone
+// who is up there fighting you (dogfights / intercepts)
+const _hurtAirFight = hurt;
+hurt = function (t, amount, src) {
+  if (CFG.airImmune && t === player && src && src.att && !src.att.isPlayer && !src.att.onGround && (src.kind === 'melee') &&
+      !t.onGround && Math.abs(src.att.y - t.y) < 4) {
+    const keep = CFG.airImmune; CFG.airImmune = false;
+    try { return _hurtAirFight(t, amount, src); } finally { CFG.airImmune = keep; }
+  }
+  return _hurtAirFight(t, amount, src);
+};
+// slightly bigger mace head: same Thor's-hammer look as g2-items, head ~10% bigger (4.6 x 2.4 -> 5.1 x 2.7 px half-sizes)
+ICON.mace = pxArt(px => {
+  for (let i = 0; i < 8; i++) { const x = 2 + i, y = 13 - i; px(x, y, i % 2 ? '#6b4a22' : '#4a3015'); px(x + 1, y, '#2e1c0a'); }
+  px(1, 14, '#c8c8d0'); px(2, 14, '#8a8a94'); px(1, 13, '#8a8a94');
+  px(0, 15, '#5a3c1a'); px(1, 15, '#5a3c1a');
+  const cx = 11, cy = 4;
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const a = ((x - cx) + (y - cy)) / Math.SQRT2, b = ((x - cx) - (y - cy)) / Math.SQRT2;
+    if (Math.abs(a) <= 5.1 && Math.abs(b) <= 2.7) {
+      const edge = Math.abs(a) > 4.3 || Math.abs(b) > 2.0;
+      const rune = Math.abs(b) < 0.6 && Math.abs(a) < 2.9 && ((x + y) % 2 === 0);
+      px(x, y, edge ? '#5c5c66' : rune ? '#8fd0ff' : (a < 0 ? '#e2e2ea' : '#b4b4be'));
+    }
+  }
+});
+for (const k in iconCache) if (k.startsWith('mace')) delete iconCache[k];
+// ===== j8-kbevery: every hit knocks back (unless the one hit jump-resets) =====
+// Measured before: ~1 in 5 hits barely moved the target. The push was applied, but (a) a target already running
+// at you just had its speed reduced to ~0, and (b) walking forward ate the rest of the push within 1-2 ticks.
+// Now, for every melee hit that lands (you on bots, bots on you, bots on bots):
+//  - right after the hit the target is moving AWAY from the attacker at least KBE.min blocks/tick
+//  - for the next 3 ticks that push can't be walked/sprinted out of (it fades like normal friction: x0.6 per tick)
+//  - a jump reset (jumping just before or within 4 ticks after the hit) still cuts it, as before (i2): enforcement stops
+// Mace smashes are left alone (j7 launches the victim). Netherite's knockback resistance still reduces it.
+if (CFG.kbEvery === undefined) CFG.kbEvery = true;
+const KBE = { min: 0.32, hold: 3, fade: 0.6 };   // min is at the default 20% knockback setting; scales with it
+const _attackKbEvery = attack;
+attack = function (a, t, reach) {
+  const smash = a && a.held && a.held.k === 'mace' && !a.onGround && a.fallDistance > 1.5;
+  const r = _attackKbEvery(a, t, reach);
+  if (!r || !CFG.kbEvery || smash || !t || t.dead || t.inWater || (game && game.mafia && !t.isPlayer && !a.isPlayer)) return r;
+  let ux = t.x - a.x, uz = t.z - a.z, d = Math.hypot(ux, uz);
+  if (d < 0.05) { const yr = a.yaw * DEG; ux = -Math.sin(yr); uz = Math.cos(yr); d = 1; }
+  ux /= d; uz /= d;
+  const min = KBE.min * (typeof kbK === 'function' ? kbK() / 0.2 : 1) * (1 - (t.kbRes || 0));
+  t._kbE = { t0: tick, ux, uz, min };
+  if (!(t.jumpResetDone && t._jrHitT === tick)) kbFloor(t, min);
+  return r;
+};
+function kbFloor(t, floor) {
+  const E = t._kbE, proj = t.vx * E.ux + t.vz * E.uz;
+  if (proj < floor) { t.vx += (floor - proj) * E.ux; t.vz += (floor - proj) * E.uz; }
+}
+const _physicsTickKbEvery = physicsTick;
+physicsTick = function (e, ...rest) {
+  const r = _physicsTickKbEvery(e, ...rest);
+  const E = e && e._kbE;
+  if (E) {
+    const k = tick - E.t0;
+    if (k > KBE.hold || e.dead || e.inWater || (e.jumpResetDone && (e._jrHitT || -1) >= E.t0)) e._kbE = null;   // jump reset = they keep control
+    else if (k >= 0) kbFloor(e, E.min * Math.pow(KBE.fade, k + 1));
+  }
+  return r;
+};
+// ===== j9-bucketfirst: bots take the bucket out BEFORE they use it =====
+// Before, a bot poured / scooped water (and lava) with whatever it was holding (sword in hand, water appears) and
+// only switched to the bucket in the same tick, so you never saw it coming.
+// Now a bot first switches to the right bucket, holds it for a moment (BKF.ready ticks), and only then pours or
+// scoops. While it's getting the bucket out it doesn't switch away to its sword (gapples still allowed).
+// A bot falling toward the ground with a full water bucket pulls it out early, so the water clutch still works.
+const BKF = { ready: 3, lock: 10, after: 4 };
+let _bkfBot = null;
+const _botTickBkf = botTick;
+botTick = function (b) {
+  const prev = _bkfBot; _bkfBot = b;
+  try {
+    if (b && !b.dead && !b.isPlayer && !b.onGround && b.vy < -0.3 && b.fallDistance > 1.2 && !b._macePh && !b.gliding && b.y - groundBelowY(b) > 2.5) {
+      const full = slotWhere(b, it => it.k === 'bucket' && it.full);
+      if (full >= 0 && groundBelowY(b) > b.y - 12) bkfHold(b, full);          // water clutch: get the bucket ready on the way down
+    }
+    return _botTickBkf(b);
+  } finally {
+    _bkfBot = prev;
+    const P = b && b._bkfPend;                                                // a scoop was refused this tick: keep it on the to-do list
+    if (P) { b._bkfPend = null; if (b.ai && b.ai.x && !b.ai.x.water && !b.dead) b.ai.x.water = { x: P.x, y: P.y, z: P.z, at: tick + 1 }; }
+  }
+};
+function bkfHold(b, slot) {
+  if (!b._bkf || b._bkf.slot !== slot || b.sel !== slot) { b._bkf = null; holdSlot(b, slot); b._bkf = { slot, since: b.sel === slot ? tick : 1e9 }; }
+  b._bkf.until = tick + BKF.lock;
+}
+// true = the bot has had this bucket in its hand long enough
+function bkfReady(b, want) {
+  const slot = slotWhere(b, want);
+  if (slot < 0) return true;                                                   // no such bucket: let the caller decide (it'll fail anyway)
+  if (b.sel === slot && b._bkf && b._bkf.slot === slot && tick - b._bkf.since >= BKF.ready) return true;
+  bkfHold(b, slot);
+  return false;
+}
+const _holdSlotBkf = holdSlot;
+holdSlot = function (b, i) {
+  const L = b && b._bkf;
+  if (L && L.until > tick && i !== L.slot && b.inv[i] && b.inv[i].k !== 'gapple' && b.inv[i].k !== 'bucket' && b.inv[i].k !== 'lavaBucket') return;
+  if (L && i !== L.slot) b._bkf = null;
+  return _holdSlotBkf(b, i);
+};
+// the main bot AI snaps back to its weapon through Mob.select every tick: same lock there
+const _selectBkf = Mob.prototype.select;
+Mob.prototype.select = function (i) {
+  const L = this._bkf;
+  if (L && !this.isPlayer && L.until > tick && i !== L.slot && this.inv[i] && !['gapple', 'bucket', 'lavaBucket'].includes(this.inv[i].k)) return;
+  if (L && i !== L.slot) this._bkf = null;
+  return _selectBkf.call(this, i);
+};
+const bkfDone = b => { if (b._bkf) b._bkf.until = tick + BKF.after; };
+const isFullWater = it => it.k === 'bucket' && it.full, isEmptyBkt = it => it.k === 'bucket' && !it.full;
+const _placeWaterBkf = placeWater;
+placeWater = function (x, y, z) {
+  const b = _bkfBot;
+  if (!b || b.isPlayer || !b.inv || (tick < (b._waterSpamCD || 0))) return _placeWaterBkf(x, y, z);
+  if (!bkfReady(b, isFullWater)) return false;
+  const r = _placeWaterBkf(x, y, z); if (r) bkfDone(b); return r;
+};
+const _pickupWaterBkf = pickupWater;
+pickupWater = function (x, y, z) {
+  const b = _bkfBot;
+  if (!b || b.isPlayer || !b.inv) return _pickupWaterBkf(x, y, z);
+  if (!isWaterSource(x, y, z)) return _pickupWaterBkf(x, y, z);
+  if (!bkfReady(b, isEmptyBkt)) { b._bkfPend = { x, y, z }; return false; }
+  const r = _pickupWaterBkf(x, y, z);
+  if (r) { const e = slotWhere(b, isEmptyBkt); if (e >= 0) holdSlot(b, e); bkfDone(b); }
+  return r;
+};
+const _placeLavaBkf = placeLava;
+placeLava = function (x, y, z, owner) {
+  const b = _bkfBot;
+  if (!b || b.isPlayer || !b.inv) return _placeLavaBkf(x, y, z, owner);
+  if (!bkfReady(b, it => it.k === 'lavaBucket')) return false;
+  const r = _placeLavaBkf(x, y, z, owner); if (r) bkfDone(b); return r;
+};
+const _pickupLavaBkf = pickupLava;
+pickupLava = function (x, y, z) {
+  const b = _bkfBot;
+  if (!b || b.isPlayer || !b.inv || !isLavaSource(x, y, z)) return _pickupLavaBkf(x, y, z);
+  if (!bkfReady(b, isEmptyBkt)) return false;                                 // X.lava stays set, so it tries again next tick
+  const r = _pickupLavaBkf(x, y, z); if (r) bkfDone(b); return r;
+};
+// the lava pour on a target is a rare random roll (i3): once the bot has the lava bucket out, it finishes the pour
+// itself if the target is still standing on that spot
+const _placeLavaBkf2 = placeLava;
+placeLava = function (x, y, z, owner) {
+  const b = _bkfBot, r = _placeLavaBkf2(x, y, z, owner);
+  if (!r && b && b._bkf && b.inv[b._bkf.slot] && b.inv[b._bkf.slot].k === 'lavaBucket') b._bkfLava = { x, y, z, until: tick + BKF.lock };
+  return r;
+};
+const _botTickBkfLava = botTick;
+botTick = function (b) {
+  const r = _botTickBkfLava(b);
+  const L = b && b._bkfLava;
+  if (!L || b.dead || !b.ai || !b.ai.x) return r;
+  if (tick > L.until || b.ai.x.lava) { b._bkfLava = null; return r; }
+  const t = b.ai.t, ls = slotWhere(b, it => it.k === 'lavaBucket');
+  if (ls < 0 || !t || t.dead || Math.hypot(t.x - (L.x + 0.5), t.z - (L.z + 0.5)) > 1 || Math.abs(t.y - L.y) > 1.5) { b._bkfLava = null; return r; }
+  if (b.sel !== ls || !b._bkf || tick - b._bkf.since < BKF.ready) return r;
+  const prev = _bkfBot; _bkfBot = b;
+  try {
+    lookAt(b, L.x + 0.5, L.y, L.z + 0.5, 180);
+    if (_placeLavaBkf(L.x, L.y, L.z, b)) {
+      b._bkfLava = null; b.inv[ls].k = 'bucket'; b.inv[ls].full = false; setHeldVisual(b); swing(b);
+      b.ai.x.lava = { x: L.x, y: L.y, z: L.z, at: tick + 50 }; b.lavaCD = tick + 200 + ((Math.random() * 120) | 0);
+    }
+  } finally { _bkfBot = prev; }
+  return r;
+};
+// ---- water clutch that works ----
+// Landing damage only looked at "were you in water LAST tick", so falling fast you went through the poured water and hit
+// the floor in the same tick and still took the damage (bots AND you). Like vanilla, landing in water now counts.
+const _hurtClutch = hurt;
+hurt = function (t, amount, src) {
+  if (src && src.kind === 'fall' && t) {
+    const bx = t.box ? t.box() : [t.x - 0.3, t.y, t.z - 0.3, t.x + 0.3, t.y + 1.8, t.z + 0.3], fy = Math.floor(t.y + 0.01);
+    for (let x = Math.floor(bx[0] + 0.001); x <= Math.floor(bx[3] - 0.001); x++) for (let z = Math.floor(bx[2] + 0.001); z <= Math.floor(bx[5] - 0.001); z++)
+      if (getB(x, fy, z) === B.WATER || getB(x, fy + 1, z) === B.WATER) { t.fallDistance = 0; return false; }
+  }
+  return _hurtClutch(t, amount, src);
+};
+// bots pour when they'll hit the ground within the next 2 ticks (before: only in a narrow height window they often skipped)
+const _botTickClutch = botTick;
+botTick = function (b) {
+  const r = _botTickClutch(b);
+  if (!b || b.dead || b.isPlayer || !b.ai || b.onGround || b.inWater || b.gliding || b._macePh || b.vy > -0.5 || b.fallDistance < 3) return r;
+  if (!CFG.bucket && CFG.bucket !== undefined) return r;
+  const full = slotWhere(b, isFullWater); if (full < 0) return r;
+  const gy = groundBelowY(b), v1 = (b.vy - 0.08) * 0.98, v2 = (v1 - 0.08) * 0.98;
+  if (b.y + v1 + v2 > gy + 0.2 || b.y - gy > 5) return r;                     // not about to land yet / out of reach
+  if (b.fallDistance + (b.y - gy) <= 3.5) return r;                           // wouldn't hurt anyway
+  const n = b.y + v1 > gy + 0.2 ? 2 : 1;                                       // where it'll actually come down (it drifts sideways)
+  const fx = Math.floor(b.x + b.vx * n), fz = Math.floor(b.z + b.vz * n), c = getB(fx, gy, fz);
+  if (!isSolid(getB(fx, gy - 1, fz))) return r;
+  if (c !== 0 && c !== B.WEB) return r;
+  const prev = _bkfBot; _bkfBot = b;
+  try {
+    b.pitch = 90;
+    const cd = b._waterSpamCD; b._waterSpamCD = 0;                            // the shared pour cooldown never blocks a clutch
+    const ok = placeWater(fx, gy, fz); if (!ok || cd > tick) b._waterSpamCD = Math.max(cd || 0, b._waterSpamCD || 0);
+    if (ok) {
+      b.inv[full].full = false; setHeldVisual(b); swing(b); b.in = { f: 0, s: 0, jump: false };
+      if (b.ai.x) b.ai.x.water = { x: fx, y: gy, z: fz, at: tick + 12 };
+    }
+  } finally { _bkfBot = prev; }
+  return r;
+};
+// ===== ja-lavakit: you get a lava bucket, the bots don't use lava =====
+// - Every kit you spawn with has a Lava Bucket (hotbar if there's room, otherwise the inventory bag).
+//   Pour it on people to set them on fire; scoop it back up with the empty bucket.
+// - Bots never pour or scoop lava (before, on lava maps they could scoop a lava pool and pour it on you).
+//   Exception: special elite units flagged _lavaOK may.
+// Not in Mafia.
+const _startGameLavaKit = startGame;
+startGame = function (...a) {
+  const r = _startGameLavaKit(...a);
+  if (!game || game.mafia || !player || !player.inv) return r;
+  const has = [...player.inv, ...(player.bag || [])].some(s => s && s.k === 'lavaBucket');
+  if (!has) {
+    const k = player.inv.findIndex(s => !s);
+    if (k >= 0) player.inv[k] = { k: 'lavaBucket' };
+    else { if (!player.bag) player.bag = new Array(27).fill(null); const b = player.bag.findIndex(s => !s); if (b >= 0) player.bag[b] = { k: 'lavaBucket' }; }
+    if (typeof applyLayout === 'function') applyLayout(player);          // your saved hotbar layout places it (drag it in once)
+    else if (player.kitProto) {                                              // respawns hand out the same kit
+      const P = player.kitProto;
+      if (!P.inv.some(s => s && s.k === 'lavaBucket')) { const j = P.inv.findIndex(s => !s); if (j >= 0) P.inv[j] = { k: 'lavaBucket' }; }
+    }
+  }
+  return r;
+};
+G.startGame = startGame;
+// respawning refills it (the bag isn't reset on respawn, so an emptied lava bucket there turns back into lava)
+const _respawnLavaKit = respawn;
+respawn = function (m, ...rest) {
+  const r = _respawnLavaKit(m, ...rest);
+  if (m !== player || !game || game.mafia) return r;
+  const all = [...player.inv, ...(player.bag || [])];
+  if (all.some(s => s && s.k === 'lavaBucket')) return r;
+  const bag = player.bag || (player.bag = new Array(27).fill(null));
+  const e = bag.findIndex(s => s && s.k === 'bucket' && !s.full);
+  if (e >= 0) bag[e] = { k: 'lavaBucket' };
+  else { const j = bag.findIndex(s => !s); if (j >= 0) bag[j] = { k: 'lavaBucket' }; }
+  return r;
+};
+const lavaBotNow = () => typeof _bkfBot !== 'undefined' && _bkfBot && !_bkfBot.isPlayer;
+const _placeLavaKit = placeLava;
+placeLava = function (x, y, z, owner) { const lb = typeof _bkfBot !== 'undefined' && _bkfBot; if (((lb && lb._lavaOK) || (owner && owner._lavaOK))) return _placeLavaKit(x, y, z, owner); if (lavaBotNow() || (owner && !owner.isPlayer && owner.ai)) return false; return _placeLavaKit(x, y, z, owner); };
+const _pickupLavaKit = pickupLava;
+pickupLava = function (x, y, z) { if (lavaBotNow() && !_bkfBot._lavaOK) return false; return _pickupLavaKit(x, y, z); };
+// ---- your empty bucket scoops lava too (any lava source block: lakes, pools, ravines, what you poured) ----
+// Water still wins if the ray reaches water first; flowing lava can't be scooped, only the source.
+const _useBucketLavaScoop = useBucket;
+useBucket = function (e, ...rest) {
+  const it = e && e.held;
+  if (e === player && it && it.k === 'bucket' && !it.full) {
+    const hit = rayAny(e, 4.5, (id, x, y, z) => (id === B.WATER && !flowCells.has(x + ',' + y + ',' + z)) || (B.LAVA && id === B.LAVA && isLavaSource(x, y, z)));
+    if (hit && getB(hit.x, hit.y, hit.z) === B.LAVA && _pickupLavaKit(hit.x, hit.y, hit.z)) {
+      it.k = 'lavaBucket'; delete it.full; swing(e); setHeldVisual(e); return true;
+    }
+  }
+  return _useBucketLavaScoop(e, ...rest);
+};
+// ===== jb-teams: team fight setup, loyal teammates, third-partying, more golden apples =====
+// 1) Team fight setup: instead of "number of bots" + "how many are allies", the menu shows
+//      Your team:  You + [-] N [+]        Enemy team: [-] M [+]        and quick buttons 1v1 2v2 3v3 4v4 5v5 8v8
+//    (max 15 bots in total).
+// 2) Your teammates never turn on you, even if you hit one by accident (friendly fire still hurts THEM if it's on).
+// 3) (removed on request: enemies fighting a teammate now turn on you when you hit them, like anyone else)
+// 4) You get extra golden apples in every kit (Settings -> "Extra golden apples for you", default 3, also in kits
+//    that normally have none). Refilled on respawn. Bots' apples are unchanged.
+// Not in Mafia.
+const TEAMS = { maxBots: 15, engR: 7, engDrop: 9, spread: 1.6 };
+
+// ---------- 1) menu ----------
+const _buildMenuTeams = buildMenu;
+buildMenu = function () {
+  _buildMenuTeams();
+  if (CFG.mode !== 'teams') return;
+  const rows = [...document.querySelectorAll('#cols .row')];
+  const lab = s => rows.find(r => r.querySelector('label') && r.querySelector('label').textContent.startsWith(s));
+  const br = lab('Number of bots'), ar = lab('Team fight:');
+  if (!br) return;
+  const mine = () => clamp(CFG.allies | 0, 0, Math.max(0, CFG.bots - 1)), foes = () => Math.max(1, CFG.bots - mine());
+  const set = (n, m) => {
+    m = clamp(m | 0, 1, TEAMS.maxBots); n = clamp(n | 0, 0, TEAMS.maxBots - m);
+    CFG.allies = n; CFG.bots = n + m; saveCfg(); buildMenu(); SND.click(1);
+  };
+  const box = document.createElement('div'); box.className = 'row';
+  box.style.cssText = 'flex-wrap:wrap;gap:6px;align-items:center';
+  const btn = (t, fn, on) => { const b = document.createElement('button'); b.className = 'mc' + (on ? ' on' : ''); b.textContent = t; b.onclick = fn; return b; };
+  const span = (t, css) => { const s = document.createElement('span'); s.textContent = t; s.style.cssText = 'font-size:15px;font-weight:600;' + (css || ''); return s; };
+  const l = document.createElement('label'); l.textContent = 'Team sizes'; l.style.width = '100%'; box.appendChild(l);
+  const line1 = document.createElement('div'); line1.style.cssText = 'display:flex;gap:6px;align-items:center;width:100%';
+  line1.append(span('Your team: You +', 'color:#ff8080'), btn('−', () => set(mine() - 1, foes())), span(String(mine()), 'min-width:28px;text-align:center;color:#ffff70'),
+    btn('+', () => set(mine() + 1, foes())), span(mine() === 1 ? 'bot' : 'bots', 'color:#ff8080'));
+  const line2 = document.createElement('div'); line2.style.cssText = 'display:flex;gap:6px;align-items:center;width:100%';
+  line2.append(span('Enemy team:', 'color:#8fa8ff'), btn('−', () => set(mine(), foes() - 1)), span(String(foes()), 'min-width:28px;text-align:center;color:#ffff70'),
+    btn('+', () => set(mine(), foes() + 1)), span(foes() === 1 ? 'bot' : 'bots', 'color:#8fa8ff'));
+  const line3 = document.createElement('div'); line3.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%';
+  line3.append(span('Quick:'));
+  for (const k of [1, 2, 3, 4, 5, 8]) line3.append(btn(`${k}v${k}`, () => set(k - 1, k), mine() === k - 1 && foes() === k));
+  const sum = span(`= ${mine() + 1} vs ${foes()}`, 'color:#ffff70;width:100%');
+  box.append(line1, line2, line3, sum);
+  br.parentNode.insertBefore(box, br);
+  br.style.display = 'none'; if (ar) ar.style.display = 'none';
+};
+buildMenu();
+
+// ---------- 2) your teammates never turn on you ----------
+// (Before this, bumping a teammate with a swing could make it chase you: some "fight back" code ignored teams.)
+// A teammate you hit by accident still takes the damage if friendly fire is on, but it never targets you and can't hurt you
+// (sword, arrows, mace, lava...).
+const inTeams = () => game && !game.mafia && CFG.mode === 'teams' && player;
+const _hurtLoyal = hurt;
+hurt = function (t, amount, src) {
+  if (inTeams() && t === player && src && src.att && src.att !== player && !src.att.isPlayer && src.att.team === player.team) return false;
+  return _hurtLoyal(t, amount, src);
+};
+const _botTickTeams = botTick;
+botTick = function (b) {
+  if (!inTeams() || !b || b.dead || !b.ai || player.dead) { if (b) b._engT = null; return _botTickTeams(b); }
+  const keep = player.team;
+  if (b.team === keep) {
+    if (b.ai.t === player) { b.ai.t = null; b.ai.retarget = 0; if (b.ai.x) b.ai.x.rt = 0; }
+    try { return _botTickTeams(b); }
+    finally { if (b.ai.t === player) { b.ai.t = null; b.ai.retarget = 0; if (b.ai.x) b.ai.x.rt = 0; } }
+  }
+  return _botTickTeams(b);
+};
+// any "fight back" logic that runs when you hit it (outside its think) is undone next think by the code above;
+// this also stops it from swinging back at you in the same tick
+const _attackTeams = attack;
+attack = function (a, t, reach) {
+  if (inTeams() && t === player && a && !a.isPlayer && a.team === player.team) return false;
+  return _attackTeams(a, t, reach);
+};
+
+// ---------- 4) more golden apples for you ----------
+if (CFG.extraGapples === undefined) CFG.extraGapples = 3; DEF.extraGapples = 3;
+function gapTotal(p) { let n = 0; for (const s of [...p.inv, ...(p.bag || [])]) if (s && s.k === 'gapple') n += s.n | 0; return n; }
+function gapGive(p, n) {
+  if (n <= 0) return;
+  const st = [...p.inv, ...(p.bag || [])].find(s => s && s.k === 'gapple');
+  if (st) { st.n += n; return; }
+  const k = p.inv.findIndex(s => !s);
+  if (k >= 0) { p.inv[k] = { k: 'gapple', n }; return; }
+  if (!p.bag) p.bag = new Array(27).fill(null);
+  const j = p.bag.findIndex(s => !s); if (j >= 0) p.bag[j] = { k: 'gapple', n };
+}
+const _startGameGaps = startGame;
+startGame = function (...a) {
+  const r = _startGameGaps(...a);
+  if (!game || game.mafia || !player || !player.inv || !(CFG.extraGapples > 0)) return r;
+  gapGive(player, CFG.extraGapples | 0);
+  if (typeof applyLayout === 'function') applyLayout(player);
+  else player.kitProto = JSON.parse(JSON.stringify({ inv: player.inv, arrows: player.arrows }));
+  player._gapKit = gapTotal(player);
+  if (game.prep && typeof prepRender === 'function') prepRender();
+  return r;
+};
+G.startGame = startGame;
+const _respawnGaps = respawn;
+respawn = function (m, ...rest) {
+  const r = _respawnGaps(m, ...rest);
+  if (m === player && game && !game.mafia && player._gapKit) gapGive(player, player._gapKit - gapTotal(player));
+  return r;
+};
+(function () { for (const sec of MENU) { const i = sec.rows.findIndex(x => x[0] === 'gapples'); if (i >= 0) { sec.rows.splice(i + 1, 0, ['extraGapples', 'Extra golden apples for you (on top of every kit)', 'rng', [0, 16, 1]]); break; } } })();
+buildMenu();
+
+// ---------- 5) more cobwebs for you ----------
+// Settings -> "Extra cobwebs for you" (default 8) on top of every kit, also kits that have none. Refilled on respawn.
+if (CFG.extraWebs === undefined) CFG.extraWebs = 8; DEF.extraWebs = 8;
+const isWebIt = s => s && s.k === 'block' && s.id === B.WEB;
+function webTotal(p) { let n = 0; for (const s of [...p.inv, ...(p.bag || [])]) if (isWebIt(s)) n += s.n | 0; return n; }
+function webGive(p, n) {
+  if (n <= 0) return;
+  const st = [...p.inv, ...(p.bag || [])].find(isWebIt);
+  if (st) { st.n += n; return; }
+  const k = p.inv.findIndex(s => !s);
+  if (k >= 0) { p.inv[k] = { k: 'block', id: B.WEB, n }; return; }
+  if (!p.bag) p.bag = new Array(27).fill(null);
+  const j = p.bag.findIndex(s => !s); if (j >= 0) p.bag[j] = { k: 'block', id: B.WEB, n };
+}
+const _startGameWebs = startGame;
+startGame = function (...a) {
+  const r = _startGameWebs(...a);
+  if (!game || game.mafia || !player || !player.inv || !(CFG.extraWebs > 0)) return r;
+  webGive(player, CFG.extraWebs | 0);
+  if (typeof applyLayout === 'function') applyLayout(player);
+  else player.kitProto = JSON.parse(JSON.stringify({ inv: player.inv, arrows: player.arrows }));
+  player._webKit = webTotal(player);
+  if (game.prep && typeof prepRender === 'function') prepRender();
+  return r;
+};
+G.startGame = startGame;
+const _respawnWebs = respawn;
+respawn = function (m, ...rest) {
+  const r = _respawnWebs(m, ...rest);
+  if (m === player && game && !game.mafia && player._webKit) webGive(player, player._webKit - webTotal(player));
+  return r;
+};
+(function () { for (const sec of MENU) { const i = sec.rows.findIndex(x => x[0] === 'webs'); if (i >= 0) { sec.rows.splice(i + 1, 0, ['extraWebs', 'Extra cobwebs for you (on top of every kit)', 'rng', [0, 32, 1]]); break; } } })();
+buildMenu();
+
+// ---------- 6) each team spawns together, the two teams at opposite ends ----------
+// Before, teammates were spread around the spawn ring (6-18 blocks apart, enemies only ~25 away). Now your team stands in a
+// tight group around one spawn and the enemy team around the spawn farthest from it. Sky Bridges keeps its team islands.
+function teamGroupSpot(base, k) {
+  if (k === 0) return base;
+  const ring = Math.ceil(k / 6), a = (k % 6) / 6 * Math.PI * 2 + ring * 0.5, r = ring * TEAMS.spread;
+  return [base[0] + Math.cos(a) * r, base[1], base[2] + Math.sin(a) * r];
+}
+function teamSpotOK(p) {
+  const x = Math.floor(p[0]), z = Math.floor(p[2]);
+  return hasGroundBelow(p[0], p[1] + 0.01, p[2], 4) && !isSolid(getB(x, Math.floor(p[1] + 0.1), z)) && !isSolid(getB(x, Math.floor(p[1] + 1.1), z)) &&
+    getB(x, Math.floor(p[1] - 0.5), z) !== (B.LAVA || -1);
+}
+const _startGameTeamSpawn = startGame;
+startGame = function (...a) {
+  const r = _startGameTeamSpawn(...a);
+  if (!game || game.mafia || CFG.mode !== 'teams' || CFG.map === 'bridges' || !spawns || spawns.length < 2 || (typeof NET !== 'undefined' && NET.role === 'client')) return r;
+  const red = spawns[0]; let blue = spawns[1], bd = -1;
+  for (const sp of spawns) { const d = Math.hypot(sp[0] - red[0], sp[2] - red[2]); if (d > bd) { bd = d; blue = sp; } }
+  const base = { red, blue };
+  const n = { red: 0, blue: 0 };
+  const order = mobs.slice().sort((x, y) => (y.isPlayer ? 1 : 0) - (x.isPlayer ? 1 : 0));        // you stand on the team's spawn itself
+  for (const m of order) {
+    const b0 = base[m.team]; if (!b0) continue;
+    let spot = null;
+    for (let tries = 0; tries < 12 && !spot; tries++) { const p = teamGroupSpot(b0, n[m.team]++); if (teamSpotOK(p)) spot = p; }
+    spawnPoint(m, spot || b0);
+    const other = base[m.team === 'red' ? 'blue' : 'red'];                                         // face the other team
+    m.yaw = m.pyaw = Math.atan2(-(other[0] - m.x), other[2] - m.z) / DEG;
+  }
+  return r;
+};
+G.startGame = startGame;
+// ===== jc-smartbots: smarter, better PvP bots (all modes except Duel PRO, which is already maxed, and Mafia) =====
+// - Fewer deliberate "human" mistakes: the shaky-aim / whiff / botched jump reset layer (e4) runs about half as often, and
+//   the e4 skill haircut is taken back. Still not aimbots: drift, flicks and whiffs remain, just rarer.
+// - Better target choice: finishes low enemies, helps a teammate who is being hit (goes for whoever is on them),
+//   spreads out over your team instead of everyone going for you,
+//   fights back against whoever is actually hitting it, and doesn't chase someone far away when someone is close.
+// - Doesn't fight alone against a crowd: outnumbered (2+ enemies close, no ally close) and hurt, it backs off toward
+//   its nearest teammate instead of trading, then turns back in once help is there or it's healthy again.
+// Settings -> "Smarter bots" turns it off.
+if (CFG.botSmart === undefined) CFG.botSmart = true; DEF.botSmart = true;
+const SMART = { humSkip: 0.5, help: 4, low: 3, near: 6, crowdR: 6, allyR: 9 };
+const smartBot = b => CFG.botSmart && game && !game.mafia && b && !b.isPlayer && b.ai && !(typeof proBot === 'function' && proBot(b));
+const _startGameSmart = startGame;
+startGame = function (...a) {
+  const r = _startGameSmart(...a);
+  if (game && CFG.botSmart && !game.mafia) for (const m of mobs) if (smartBot(m) && m.hum) m.skill = clamp(m.skill / 0.92, 0, 1);
+  return r;
+};
+G.startGame = startGame;
+const skipHum = b => smartBot(b) && b.hum && Math.random() < SMART.humSkip;
+const noHumS = (b, fn) => { const h = b.hum; b.hum = null; try { return fn(); } finally { b.hum = h; } };
+const _aimAtSmart = aimAt;
+aimAt = function (b, tx, ty, tz, precise) { return skipHum(b) ? noHumS(b, () => _aimAtSmart(b, tx, ty, tz, precise)) : _aimAtSmart(b, tx, ty, tz, precise); };
+const _attackSmart = attack;
+attack = function (a, t, reach) { return skipHum(a) ? noHumS(a, () => _attackSmart(a, t, reach)) : _attackSmart(a, t, reach); };
+const _tryJumpResetSmart = tryJumpReset;
+tryJumpReset = function (e) { return skipHum(e) ? noHumS(e, () => _tryJumpResetSmart(e)) : _tryJumpResetSmart(e); };
+
+// ---------- target choice ----------
+const _pickTargetSmart = pickTarget;
+pickTarget = function (b) {
+  if (!smartBot(b)) return _pickTargetSmart(b);
+  let best = null, bs = 1e9;
+  for (const m of mobs) {
+    if (m === b || m.dead || m.team === b.team) continue;
+    const d = Math.hypot(m.x - b.x, (m.y - b.y) * 1.5, m.z - b.z);
+    if (d > 60) continue;
+    const hp = m.health + m.absorption;
+    let sc = d + (b.skill || 0.5) * hp * 0.25;
+    if (hp < 8) sc -= SMART.low * (1 - hp / 8) * 2;                                   // finish them
+    if (m === b.ai.t) sc -= 3;                                                         // don't flip-flop
+    let piled = 0; for (const o of mobs) if (o !== b && !o.dead && o.ai && o.ai.t === m && o.team === b.team) piled++;
+    sc += piled * 3.5 + (m.isPlayer && piled ? 2 : 0);                                // spread out: don't all dogpile one target (you)
+    if (b.lastAttacker === m && tick - b.lastAttackT < 60) sc -= 4;                    // fight back
+    const vt = m.ai && m.ai.t;                                                         // someone hitting my teammate
+    if (m.lastAttackT !== undefined) for (const o of mobs) {
+      if (o === b || o.dead || o.team !== b.team) continue;
+      if ((o.lastAttacker === m && tick - o.lastAttackT < 60) || vt === o) {
+        if (Math.hypot(o.x - m.x, o.z - m.z) < 5 && d < 16) { sc -= SMART.help; break; }
+      }
+    }
+    if (sc < bs) { bs = sc; best = m; }
+  }
+  return best || _pickTargetSmart(b);
+};
+
+// ---------- outnumbered: fall back to a teammate ----------
+const _botTickSmart = botTick;
+botTick = function (b) {
+  const r = _botTickSmart(b);
+  if (!smartBot(b) || b.dead || !b.ai || game.countdown > 0 || game.over || b.inWeb || b.inWater || b.using || b._dog || b._macePh || b._ely || b.stunT > tick) return r;
+  if (b.ai.x && b.ai.x.plan && b.ai.x.plan !== 'fight') return r;
+  const hp = b.health + b.absorption;
+  let foes = 0, close = 0, ally = null, ad = 1e9;
+  for (const o of mobs) {
+    if (o === b || o.dead) continue;
+    const d = Math.hypot(o.x - b.x, o.z - b.z);
+    if (o.team !== b.team) { if (d < SMART.crowdR) foes++; if (d < 3.2) close++; }
+    else if (d < ad) { ad = d; ally = o; }
+  }
+  const S = b._smartFB;
+  const want = foes >= 2 && hp < 12 && ally && ad > SMART.allyR && ad < 45;
+  if (!want) { if (S) b._smartFB = null; return r; }
+  if (!S) b._smartFB = { t0: tick };
+  if (tick - b._smartFB.t0 > 120) return r;                                             // backing off for too long: fight
+  // run toward the ally (sprint), still facing the closest foe so it can hit whoever chases it
+  const ux = ally.x - b.x, uz = ally.z - b.z, ul = Math.hypot(ux, uz) || 1, yr = b.yaw * DEG;
+  const sn = Math.sin(yr), cs = Math.cos(yr), mx = ux / ul, mz = uz / ul;
+  let f = -mx * sn + mz * cs, s = mx * cs + mz * sn;
+  if (!hasGroundBelow(b.x + mx * 0.9, b.y, b.z + mz * 0.9, 3)) return r;               // don't run off an edge
+  const k = Math.max(Math.abs(f), Math.abs(s)) || 1; f /= k; s /= k;
+  b.in = { f, s, jump: b.hc && b.onGround };
+  b.sprinting = f > 0.5 && !close;
+  return r;
+};
+(function () { for (const sec of MENU) { const i = sec.rows.findIndex(x => x[0] === 'botAerial'); if (i >= 0) { sec.rows.splice(i + 1, 0, ['botSmart', 'Smarter bots (fewer mistakes, team play, back off when outnumbered)', 'tg']); return; } } MENU[2].rows.push(['botSmart', 'Smarter bots (fewer mistakes, team play, back off when outnumbered)', 'tg']); })();
+buildMenu();
+// ===== jd-allitems: every item on one page =====
+// A new menu tab "All items" shows every item you and the bots get, side by side in two compact columns, so you can
+// turn things on/off and set amounts without scrolling through the long settings pages. Same settings as the other
+// tabs (changing one here changes it there). If a Game mode / kit preset is picked, it overrides these for the match:
+// the page says so and has a button to switch to Custom.
+const ALLIT = {
+  you: [['armor', 'Armour'], ['prot', 'Protection'], ['wtype', 'Weapon'], ['tier', 'Material'], ['sharp', 'Sharpness'], ['kitAxe', 'Axe'],
+    ['bow', 'Bow'], ['arrows', 'Arrows'], ['power', 'Power'], ['gapples', 'Apples'], ['extraGapples', 'Apples +'], ['pots', 'Heal pots'],
+    ['strPots', 'Str. pots'], ['totems', 'Totems'], ['blocks', 'Blocks'], ['webs', 'Webs'], ['extraWebs', 'Webs +'], ['bucket', 'Water'],
+    ['shield', 'Shield'], ['mace', 'Mace'], ['maceEnch', 'Enchant'], ['windCharges', 'Wind'], ['elytra', 'Elytra'], ['duelRockets', 'Rockets'], ['pick', 'Pickaxe'],
+    ['unlimited', 'Unlimited']],
+  bots: [['botArmor', 'Armour'], ['botWeapon', 'Weapon'], ['botItems', 'Bow + apples'], ['botGapples', 'Apples'], ['botPots', 'Heal pots'],
+    ['botStrPots', 'Str. pots'], ['botTotems', 'Totems'], ['botWebs', 'Webs'], ['botWind', 'Wind'], ['botShields', 'Shields'],
+    ['botMace', 'Mace'], ['botElytra', 'Elytra-mace'], ['botAerial', 'Air fights'], ['botBuild', 'Build / bucket'], ['botUnlimited', 'Unlimited'],
+    ['botSmart', 'Smarter bots']]
+};
+(function () { const i = MENU.findIndex(s => s.t === 'Your kit'); MENU.splice(i >= 0 ? i : 1, 0, { t: 'All items', rows: [] }); })();
+function allitRow(k) { for (const s of MENU) { const r = s.rows.find(x => x[0] === k); if (r) return r; } return null; }
+function allitCell(k, short) {
+  const R = allitRow(k); if (!R) return null;
+  const [, , type, arg] = R;
+  const cell = document.createElement('div'); cell.className = 'aiCell'; cell.title = R[1];
+  const lab = document.createElement('span'); lab.className = 'aiLab'; lab.textContent = short; cell.appendChild(lab);
+  const done = () => { saveCfg(); buildMenu(); if (SND && SND.click) SND.click(1); };
+  if (type === 'tg') {
+    const b = document.createElement('button'); b.className = 'mc aiTg' + (CFG[k] ? ' on' : ''); b.textContent = CFG[k] ? 'ON' : 'OFF';
+    b.onclick = () => { CFG[k] = !CFG[k]; done(); }; cell.appendChild(b);
+  } else if (type === 'rng') {
+    const [mn, mx, st] = arg, v = CFG[k] === undefined ? mn : CFG[k];
+    const mk = (t, d) => { const b = document.createElement('button'); b.className = 'mc aiPm'; b.textContent = t;
+      b.onclick = e => { const step = e.shiftKey ? st * 5 : st; CFG[k] = clamp(Math.round(((CFG[k] || 0) + d * step) / st) * st, mn, mx); done(); }; return b; };
+    const val = document.createElement('span'); val.className = 'aiVal'; val.textContent = v + (arg[3] || '');
+    cell.append(mk('−', -1), val, mk('+', 1));
+  } else if (type === 'ch') {
+    const s = document.createElement('select'); s.className = 'aiSel';
+    for (const [v, t] of arg) { const o = document.createElement('option'); o.value = String(v); o.textContent = t; if (String(CFG[k]) === String(v)) o.selected = true; s.appendChild(o); }
+    s.onchange = () => { const o = arg.find(a => String(a[0]) === s.value); CFG[k] = o ? o[0] : s.value; done(); };
+    cell.appendChild(s);
+  }
+  return cell;
+}
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `.aiWrap{display:flex;flex-direction:column;gap:10px;width:100%}
+.aiCol h3{margin:0 0 5px;font-size:16px;letter-spacing:.5px}
+.aiGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:5px}
+.aiCell{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.05);border-radius:8px;padding:2px 6px;min-height:30px}
+.aiLab{flex:1;font-size:13px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aiTg{min-width:54px;padding:2px 6px!important;font-size:13px!important;min-height:26px!important}
+.aiPm{padding:0 8px!important;min-height:26px!important;font-size:15px!important}
+.aiVal{min-width:30px;text-align:center;font-size:14px;font-weight:700;color:#ffff70}
+.aiSel{max-width:100px;font-size:12px;background:#222;color:#eee;border:1px solid #555;border-radius:6px;padding:2px}
+.aiNote{width:100%;font-size:14px;color:#ffc36a;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}`;
+  document.head.appendChild(st);
+})();
+const _buildMenuAllIt = buildMenu;
+buildMenu = function () {
+  _buildMenuAllIt();
+  const cols = $('#cols'); if (!cols) return;
+  const panel = [...cols.children].find(p => p.classList.contains('panel') && p.querySelector('h2') && p.querySelector('h2').textContent.trim().startsWith('All items'));
+  if (!panel) return;
+  const km = typeof KIT_MODES !== 'undefined' && KIT_MODES[CFG.kitMode];
+  if (km && km.set) {
+    const n = document.createElement('div'); n.className = 'aiNote';
+    n.append(`The "${km.n}" kit is picked, so it decides the items in a match.`);
+    const b = document.createElement('button'); b.className = 'mc'; b.textContent = 'Use these instead (Custom)';
+    b.onclick = () => { CFG.kitMode = 'custom'; saveCfg(); buildMenu(); };
+    n.appendChild(b); panel.appendChild(n);
+  }
+  const wrap = document.createElement('div'); wrap.className = 'aiWrap';
+  for (const [key, title, col] of [['you', 'YOU', '#ffff70'], ['bots', 'BOTS', '#8fd0ff']]) {
+    const c = document.createElement('div'); c.className = 'aiCol';
+    const h = document.createElement('h3'); h.textContent = title; h.style.color = col; c.appendChild(h);
+    const g = document.createElement('div'); g.className = 'aiGrid';
+    for (const [k, s] of ALLIT[key]) { const cell = allitCell(k, s); if (cell) g.appendChild(cell); }
+    c.appendChild(g); wrap.appendChild(c);
+  }
+  panel.appendChild(wrap);
+};
+buildMenu();
+// ===== je-teamtrim: team armour trims in team fights =====
+// In Team fight every armour set gets a trim in its team's colour: red trim for the red team (yours), blue for the
+// blue team. The trim is a pattern on the armour (vertical side stripes + a V chevron on the chest), so the armour still
+// looks like diamond / netherite / iron etc. and you can tell friend from foe at a glance. Settings -> "Team armour trims".
+// No trims in other modes. Not in Mafia (it has its own trims).
+if (CFG.teamTrims === undefined) CFG.teamTrims = true; DEF.teamTrims = true;
+const TEAM_TRIM = { red: 0xd83a3a, blue: 0x1c3ad8 };
+const teamTrimCache = {};  // v2 pattern
+function teamTrimTex(base, trim, piece) {
+  const key = base + '|' + trim + '|' + piece; if (teamTrimCache[key]) return teamTrimCache[key];
+  const c = cv(16), g = c.getContext('2d'), b = new THREE.Color(base), t = new THREE.Color(trim);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    let k = 0.82 + Math.random() * 0.18; if (x === 0 || y === 0 || x === 15 || y === 15) k *= 0.75;
+    let col = b;
+    // vertical side stripes + a V chevron on the chest (an earlier design with horizontal stripes and a diamond looked like a flag)
+    const stripe = x === 1 || x === 2 || x === 13 || x === 14;
+    const cy = 3 + Math.abs(x - 7.5) * 0.9, emblem = piece === 'chest' && x > 2 && x < 13 && y >= cy && y < cy + 2.2;
+    const side = piece !== 'chest' && (y === 7 || y === 8) && x > 2 && x < 13;
+    if (stripe || emblem || side) { col = t; k = 0.88 + Math.random() * 0.12; }
+    g.fillStyle = `rgb(${(col.r * 255 * k) | 0},${(col.g * 255 * k) | 0},${(col.b * 255 * k) | 0})`; g.fillRect(x, y, 1, 1);
+  }
+  const tx = new THREE.CanvasTexture(c); tx.magFilter = tx.minFilter = THREE.NearestFilter; tx.generateMipmaps = false;
+  return (teamTrimCache[key] = tx);
+}
+function applyTeamTrim(m) {
+  if (!m || !m.armorMat || !m.parts) return;
+  const A = ARMOR[m.armorBase || m.armor], trim = TEAM_TRIM[m.team];
+  if (!A || !A.col || trim === undefined) return;
+  const am = m.armorMat;
+  // the chest plate gets its own material (with the emblem); everything else keeps sharing the armour material
+  if (!m._trimChest) {
+    const cm = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: am.emissive ? am.emissive.getHex() : 0 });
+    m.parts.body.children.forEach(o => { if (o.isMesh && o.material === am) o.material = cm; });
+    m.mats.push(cm); m._trimChest = cm;
+  }
+  am.color.setHex(0xffffff); am.map = teamTrimTex(A.col, trim, 'rest'); am.needsUpdate = true;
+  m._trimChest.map = teamTrimTex(A.col, trim, 'chest'); m._trimChest.needsUpdate = true;
+}
+const _startGameTrim = startGame;
+startGame = function (...a) {
+  const r = _startGameTrim(...a);
+  if (game && !game.mafia && CFG.mode === 'teams' && CFG.teamTrims) for (const m of mobs) applyTeamTrim(m);
+  return r;
+};
+G.startGame = startGame;
+(function () { for (const sec of MENU) { const i = sec.rows.findIndex(x => x[0] === 'friendlyFire'); if (i >= 0) { sec.rows.splice(i + 1, 0, ['teamTrims', 'Team armour trims (red / blue trim on everyone\'s armour in team fights)', 'tg']); return; } } })();
+buildMenu();
+// ===== jf-elyback: the elytra is worn on the BACK =====
+// The wings were attached to the front of the chest (+z is where the face and the held item are). They now hang from
+// the shoulders behind the back, just outside the chestplate, and still spread open when gliding.
+const _updateModelsElyBack = updateModels;
+updateModels = function (alpha) {
+  _updateModelsElyBack(alpha);
+  for (const m of mobs) if (m._wings && m._wings.g.position.z > 0) m._wings.g.position.z = -3.2 * PX;
+};
+// ===== jg-teamcmd: far-apart team bases, pick your moment, and give your team orders =====
+// Team fight only (not Mafia / online):
+// - The two teams start FAR apart, at opposite corners of the map (each team grouped at its own base), and respawn there.
+// - About a third of the enemy team patrols a loop out from their base toward the middle at walking pace, stopping to look
+//   around at each point. A patrol that sees one of you (16 blocks, line of sight) fights and the whole enemy team comes.
+// - When they do come they don't come as one blob: about a quarter stay home to guard the base, the rest split into two
+//   squads that swing round different sides of the map, the second one a few seconds later.
+// - Nobody rushes at the start. The enemy team holds its base until someone from your team comes close (about 22 blocks),
+//   somebody hits one of them, or 90 s pass, so you can get ready and jump them when you want.
+// - Your teammates follow you by default and fight anything that comes near you.
+// - Orders: press + (the =/+ key, changeable in Controls) to open the order menu, then a number (your hotbar doesn't change):
+//     1  Follow me      stick with you, fight whatever comes close to you
+//     2  Attack         go fight; if your crosshair is on an enemy (any distance) everyone focuses THAT enemy
+//     3  Hold here      guard the spot you're standing on
+//     4  Help me        everyone goes for whoever is near / hitting you
+//     5  Regroup        fall back to base (only fight what's in the way)
+//   The menu closes after 4 s, on + again, or Esc.
+//   The current order is shown at the top of the screen and a teammate answers in the chat.
+const TCMD = { holdR: 13, followR: 10, wakeR: 22, wakeAfter: 1800, near: 5, patrolSee: 16, patrolWait: 50 };
+const TC_ORDERS = { follow: 'FOLLOW ME', attack: 'ATTACK', hold: 'HOLD HERE', help: 'HELP ME', regroup: 'REGROUP' };
+const TC_REPLY = { follow: ['right behind you', 'with you', 'on you'], attack: ['going in!', 'let\'s go', 'sending it'],
+  hold: ['holding', 'got this spot', 'guarding'], help: ['coming!', 'on my way', 'I got you'], regroup: ['falling back', 'back to base', 'regrouping'] };
+// orders go through a menu so a stray key never sends one: press + (the =/+ key) to open it, then 1-5
+KB_ACTIONS.push(['cmdMenu', 'Team orders menu (then 1-5)', 'Equal']); KB_DEF.cmdMenu = 'Equal'; if (!KB.cmdMenu) KB.cmdMenu = 'Equal';
+for (const a of ['cmdFollow', 'cmdAttack', 'cmdHold', 'cmdHelp', 'cmdRegroup']) delete KB[a];      // the old one-key orders
+const TC_MENU = ['follow', 'attack', 'hold', 'help', 'regroup'];
+let tcMenuT = 0;                                                                                   // performance.now() when opened, 0 = closed
+let TEAMCMD = null;                         // { bases: {red, blue}, ord: 'follow', focus, anchor:[x,z], t0, enemyAwake, hintT, ordT }
+const tcOn = () => TEAMCMD && game && !game.mafia && CFG.mode === 'teams' && player && !(typeof NET !== 'undefined' && NET.role === 'client');
+
+// ---------- bases far apart ----------
+function tcFindSpot(px, pz, maxY) {
+  for (let r = 0; r <= 20; r++) for (let k = 0; k < Math.max(1, r * 6); k++) {
+    const a = k / Math.max(1, r * 6) * Math.PI * 2, x = Math.floor(px + Math.cos(a) * r), z = Math.floor(pz + Math.sin(a) * r);
+    if (x < 2 || z < 2 || x >= WX - 2 || z >= WZ - 2) continue;
+    for (let y = Math.min(maxY, WY - 3); y > -YOFF + 1; y--) {
+      const id = getB(x, y - 1, z);
+      if (id && id !== 255 && isSolid(id)) { if ((typeof standable === 'function' ? standable(x, y, z) : (!isSolid(getB(x, y, z)) && !isSolid(getB(x, y + 1, z)))) && tcOpenGround(x, y, z, maxY)) return [x + 0.5, y + 0.01, z + 0.5]; break; }
+    }
+  }
+  return null;
+}
+// no ravines, pits, holes or ledges: the ground around (2-4 blocks out) must be about the same height, no lava / water close by,
+// and on open maps nothing solid overhead (not inside a cave or under an overhang)
+let tcLoose = false;
+function tcOpenGround(x, y, z, maxY) {
+  if (tcLoose) return true;
+  for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) for (let dy = -2; dy <= 1; dy++) {
+    const id = getB(x + dx, y + dy, z + dz); if (id === B.WATER || (B.LAVA && id === B.LAVA)) return false;
+  }
+  let walls = 0, drops = 0;
+  for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2;
+    for (const r of [2, 4]) {
+      const xx = Math.floor(x + 0.5 + Math.cos(a) * r), zz = Math.floor(z + 0.5 + Math.sin(a) * r);
+      let gy = null; for (let yy = Math.min(maxY, y + 8); yy > y - 8; yy--) { const id = getB(xx, yy - 1, zz); if (id && id !== 255 && isSolid(id) && id !== B.LEAVES && id !== B.LOG) { gy = yy; break; } }
+      if (gy === null || gy < y - 2) drops++;
+      else if (gy > y + 2) walls++;
+    }
+  }
+  if (walls > 4 || drops > 4) return false;
+  if (maxY >= WY - 3) for (let yy = y + 2; yy < WY - 1; yy++) { const id = getB(x, yy, z); if (id && id !== 255 && isSolid(id) && id !== B.LEAVES && id !== B.LOG) return false; }
+  return true;
+}
+let tcMaxY = 99;
+function tcBases() {
+  const s0 = spawns[0];
+  let roof = false; for (let y = Math.floor(s0[1]) + 3; y < Math.min(WY, s0[1] + 14); y++) if (isSolid(getB(Math.floor(s0[0]), y, Math.floor(s0[2])))) { roof = true; break; }
+  const maxY = roof ? Math.floor(s0[1]) + 4 : WY - 3; tcMaxY = maxY;
+  const cx = WX / 2, cz = WZ / 2, half = Math.min(WX, WZ) / 2;
+  const D = Math.min(Math.max(half - 4.5, 8), 75) / Math.SQRT2;                // along a diagonal: as far apart as the map allows
+  const a = Math.random() < 0.5 ? 1 : -1;
+  for (const loose of [false, true]) {
+    tcLoose = loose;
+    for (let shrink = 1; shrink > 0.3; shrink -= 0.15) {
+      const r = tcFindSpot(cx - D * shrink, cz - a * D * shrink, maxY), b = tcFindSpot(cx + D * shrink, cz + a * D * shrink, maxY);
+      if (r && b && Math.hypot(r[0] - b[0], r[2] - b[2]) > 18) { tcLoose = false; return { red: r, blue: b }; }
+    }
+  }
+  tcLoose = false;
+  return null;
+}
+function tcPlace(m, base, k) {
+  for (let tries = 0; tries < 14; tries++) {
+    const p = typeof teamGroupSpot === 'function' ? teamGroupSpot(base, k + tries) : base;
+    if ((typeof teamSpotOK !== 'function' || teamSpotOK(p)) && tcOpenGround(Math.floor(p[0]), Math.floor(p[1] + 0.01), Math.floor(p[2]), tcMaxY)) { spawnPoint(m, p); if (Math.abs(m.y - base[1]) < 2.5) return; }
+  }
+  spawnPoint(m, base);
+}
+const _startGameTC = startGame;
+startGame = function (...a) {
+  const r = _startGameTC(...a);
+  TEAMCMD = null;
+  if (!game || game.mafia || CFG.mode !== 'teams' || CFG.map === 'bridges' || !player || !spawns || !spawns.length || (typeof NET !== 'undefined' && NET.role === 'client')) return r;
+  const bases = tcBases(); if (!bases) return r;
+  TEAMCMD = { bases, ord: 'follow', focus: null, anchor: null, t0: tick, enemyAwake: false, hintT: performance.now(), ordT: performance.now() };
+  // patrols: about a third of the enemy team (at least one if they have 2+) walks a loop out from their base toward the middle
+  for (const m of mobs) { m._patrol = null; m._wave = null; m._sg = null; }
+  const foesT = mobs.filter(m => !m.isPlayer && m.ai && m.team !== player.team);
+  const nPat = foesT.length >= 2 ? Math.max(1, Math.floor(foesT.length / 3)) : 0;
+  const eb = bases.blue, rb = bases.red, ux0 = rb[0] - eb[0], uz0 = rb[2] - eb[2], ul = Math.hypot(ux0, uz0) || 1, ux = ux0 / ul, uz = uz0 / ul, px = -uz, pz = ux;
+  const R = Math.min(ul * 0.38, 32);
+  for (let i = 0; i < nPat; i++) {
+    const side = i % 2 ? -1 : 1, pts = [];
+    for (const [f, sd] of [[0.45, 0.55], [1, 0.15], [0.55, -0.45], [0.15, 0]]) {
+      const sp = tcFindSpot(eb[0] + ux * R * f + px * R * sd * side, eb[2] + uz * R * f + pz * R * sd * side, tcMaxY); if (sp) pts.push(sp);
+    }
+    if (pts.length >= 2) { foesT[i]._patrol = { pts, i: 0, wait: 0 }; }
+  }
+  const n = { red: 0, blue: 0 };
+  const order = mobs.slice().sort((x, y) => (y.isPlayer ? 1 : 0) - (x.isPlayer ? 1 : 0));
+  for (const m of order) {
+    const b = bases[m.team]; if (!b) continue;
+    tcPlace(m, b, n[m.team]++);
+    const o = bases[m.team === 'red' ? 'blue' : 'red']; m.yaw = m.pyaw = Math.atan2(-(o[0] - m.x), o[2] - m.z) / DEG;
+  }
+  return r;
+};
+G.startGame = startGame;
+// respawn at your own base
+const _respawnTC = respawn;
+respawn = function (m, ...rest) {
+  const r = _respawnTC(m, ...rest);
+  if (tcOn() && TEAMCMD.bases[m.team]) tcPlace(m, TEAMCMD.bases[m.team], 1 + ((Math.random() * 6) | 0));
+  return r;
+};
+
+// ---------- what each bot is allowed to fight right now ----------
+const mine = b => b.team === player.team;
+function tcOrderOf(b) {
+  if (mine(b)) return TEAMCMD.ord;
+  if (b._sg) return b._sg.ord;                                                                  // a mode with its own rules decides for itself
+  if (!TEAMCMD.enemyAwake) return b._patrol ? 'patrol' : 'camp';
+  const w = b._wave; if (!w) return 'attack';
+  if (w.role === 'guard') return 'guard';
+  if (tick < w.go) return 'camp';
+  return w.done ? 'attack' : 'flank';
+}
+// once the enemy team wakes up it doesn't come as one blob: ~a quarter stay to guard the base, the rest split into two squads
+// that come round different sides, the second one later
+function tcAssignWaves() {
+  TEAMCMD.waves = true;
+  const foes = mobs.filter(m => !m.dead && !m.isPlayer && m.ai && m.team !== player.team && !m._sg).sort(() => Math.random() - 0.5);
+  const eb = TEAMCMD.bases.blue, rb = TEAMCMD.bases.red; if (!eb || !rb) return;
+  const ux = rb[0] - eb[0], uz = rb[2] - eb[2], L = Math.hypot(ux, uz) || 1, px = -uz / L, pz = ux / L;
+  const via = side => tcFindSpot(eb[0] + ux * 0.55 + px * L * 0.32 * side, eb[2] + uz * 0.55 + pz * L * 0.32 * side, tcMaxY);
+  const vA = via(1), vB = via(-1);
+  const nG = foes.length >= 3 ? Math.max(1, Math.round(foes.length * 0.25)) : 0;
+  foes.forEach((m, i) => {
+    if (i < nG) { m._wave = { role: 'guard' }; return; }
+    const A = (i - nG) % 2 === 0, v = A ? vA : vB;
+    m._wave = { role: A ? 'A' : 'B', go: tick + (A ? 0 : 160 + ((Math.random() * 80) | 0)), via: v ? [v[0], v[2]] : null, done: !v };
+  });
+}
+function tcAnchor(b, ord) {
+  if (ord === 'follow' || ord === 'help') return [player.x, player.z];
+  if (ord === 'hold') return TEAMCMD.anchor || [player.x, player.z];
+  if (ord === 'patrol') { const P = b._patrol, q = P.pts[P.i]; return [q[0], q[2]]; }
+  if (ord === 'flank' && b._wave && b._wave.via) return b._wave.via;
+  if (ord === 'guard' && b._sg && b._sg.anchor) return b._sg.anchor;
+  return TEAMCMD.bases[b.team] ? [TEAMCMD.bases[b.team][0], TEAMCMD.bases[b.team][2]] : [b.x, b.z];   // camp / regroup
+}
+function tcMayFight(b, m, ord) {
+  if (!m || m.dead || m.team === b.team) return false;
+  if (b._sg && typeof siegeMayFight === 'function') { const v = siegeMayFight(b, m, ord); if (v !== undefined) return v; }   // mode-specific stealth rules
+  const dB = Math.hypot(m.x - b.x, m.z - b.z);
+  if (ord === 'attack') return true;
+  if (dB < TCMD.near) return true;                                                            // always defend yourself
+  if (ord === 'regroup') return false;
+  if (ord === 'patrol') return dB < TCMD.patrolSee && (typeof hasLOS !== 'function' || hasLOS(b, m));
+  const A = tcAnchor(b, ord), dA = Math.hypot(m.x - A[0], m.z - A[1]);
+  if (ord === 'help') return dA < 30;
+  if (ord === 'flank') return dB < 10;
+  if (ord === 'guard') { const R = b._sg ? b._sg.r : TCMD.holdR + 3; return dA < R || (dB < 14 && (typeof hasLOS !== 'function' || hasLOS(b, m))); }
+  if (ord === 'follow') return dA < TCMD.followR;
+  return dA < TCMD.holdR;                                                                       // hold / camp
+}
+const _pickTargetTC = pickTarget;
+pickTarget = function (b) {
+  if (!tcOn() || !b || b.isPlayer || !b.ai) return _pickTargetTC(b);
+  const ord = tcOrderOf(b);
+  if (ord === 'attack') {
+    if (mine(b) && TEAMCMD.focus && !TEAMCMD.focus.dead) return TEAMCMD.focus;
+    return _pickTargetTC(b);
+  }
+  if (ord === 'help' && mine(b)) {                                                                // whoever is on you
+    let best = null, bd = 1e9;
+    for (const m of mobs) {
+      if (m.dead || m.team === b.team) continue;
+      let d = Math.hypot(m.x - player.x, m.z - player.z);
+      if (player.lastAttacker === m && tick - player.lastAttackT < 100) d -= 8;
+      if (d < bd && d < 30) { bd = d; best = m; }
+    }
+    if (best) return best;
+  }
+  let best = null, bd = 1e9;
+  for (const m of mobs) {
+    if (!tcMayFight(b, m, ord)) continue;
+    let d = Math.hypot(m.x - b.x, m.z - b.z);
+    for (const o of mobs) if (o !== b && !o.dead && o.ai && o.ai.t === m && o.team === b.team) d += 3.5;   // spread out
+    if (d < bd) { bd = d; best = m; }
+  }
+  return best;
+};
+// walk (sprint) to a point; stop at an edge
+function tcWalkTo(b, x, z, stopAt) {
+  const dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz);
+  if (d < stopAt) { b.in = { f: 0, s: 0, jump: false }; b.sprinting = false; return true; }
+  const ty = b.y + b.eyeH;
+  lookAt(b, x, ty, z, 25);
+  const ux = dx / d, uz = dz / d;
+  if (!hasGroundBelow(b.x + ux * 0.9, b.y, b.z + uz * 0.9, 4)) { b.in = { f: 0, s: 0, jump: false }; b.sprinting = false; return false; }
+  b.in = { f: 1, s: 0, jump: !!(b.hc && b.onGround) }; b.sprinting = d > 4;
+  return false;
+}
+const _botTickTC = botTick;
+botTick = function (b) {
+  if (!tcOn() || !b || b.dead || !b.ai || b.isPlayer || game.countdown > 0 || game.over) return _botTickTC(b);
+  // wake the enemy team
+  if (TEAMCMD.enemyAwake && !TEAMCMD.waves && !TEAMCMD.siege) tcAssignWaves();
+  if (!mine(b) && !TEAMCMD.enemyAwake && !TEAMCMD.siege) {
+    const B0 = TEAMCMD.bases[b.team];
+    if (tick - TEAMCMD.t0 > TCMD.wakeAfter || (b.lastAttacker && b.lastAttacker.team !== b.team && tick - b.lastAttackT < 40) ||
+        mobs.some(m => !m.dead && m.team !== b.team && B0 && Math.hypot(m.x - B0[0], m.z - B0[2]) < TCMD.wakeR)) TEAMCMD.enemyAwake = true;
+  }
+  const ord = tcOrderOf(b);
+  if (mine(b) && ord !== 'attack') tcObey(b);
+  const charge = mine(b) && ord === 'attack' && !(b.ai.t && b.ai.t.gliding);     // Attack = charge in with melee, no bow
+  if (charge) tcCharge(b);
+  if (mine(b) && tcUnstuckUnder(b, ord)) return;
+  if (b.ai.t && !(ord === 'attack' && mine(b) && b.ai.t === TEAMCMD.focus) && !tcMayFight(b, b.ai.t, ord) && !(ord === 'help' && mine(b))) { b.ai.t = null; b.ai.retarget = 0; if (b.ai.x) b.ai.x.rt = 0; }
+  if (ord === 'attack' && mine(b) && TEAMCMD.focus && !TEAMCMD.focus.dead && b.ai.t !== TEAMCMD.focus) { b.ai.t = TEAMCMD.focus; b.ai.retarget = 30; if (b.ai.x) b.ai.x.rt = 30; }
+  b._noBow = charge;
+  let r; try { r = _botTickTC(b); } finally { b._noBow = false; }
+  // a patrol that has found someone to fight raises the alarm: the whole enemy team comes
+  if (ord === 'flank' && b._wave && b._wave.via && Math.hypot(b.x - b._wave.via[0], b.z - b._wave.via[1]) < 6) b._wave.done = true;
+  if (ord === 'patrol' && b.ai.t && !b.ai.t.dead && TEAMCMD.siege && typeof siegeAlarm === 'function') siegeAlarm(b, b.ai.t);
+  else if (ord === 'patrol' && b.ai.t && !b.ai.t.dead && !TEAMCMD.enemyAwake) {
+    TEAMCMD.enemyAwake = true;
+    feed(`${b.name}'s patrol spotted ${b.ai.t === player ? 'you' : b.ai.t.name} — their team is coming`, '#ff9a5a');
+  }
+  // nothing to fight: go where the order says
+  const busy = b.using || b.inWeb || b._macePh || b._ely || b._dog || b.stunT > tick || (b.ai.x && b.ai.x.plan && b.ai.x.plan !== 'fight');
+  if (busy || (b.ai.t && !b.ai.t.dead) || ord === 'attack') return r;
+  if (ord === 'patrol') {
+    const P = b._patrol, q = P.pts[P.i];
+    if (P.wait > 0) { P.wait--; b.in = { f: 0, s: 0, jump: false }; b.sprinting = false; if (P.wait % 15 === 0) b.yaw += (Math.random() - 0.5) * 120; return r; }
+    if (tcWalkTo(b, q[0], q[2], 1.6)) { P.i = (P.i + 1) % P.pts.length; P.wait = TCMD.patrolWait + ((Math.random() * 40) | 0); }
+    b.sprinting = false;
+    return r;
+  }
+  if (ord === 'follow' && mine(b) && tcFollowStuck(b)) return r;
+  if (ord === 'follow' && mine(b) && tcTrailWalk(b)) return r;
+  else b._trI = undefined;
+  const A = tcAnchor(b, ord);
+  const stop = ord === 'follow' || ord === 'help' ? 3 + (b.id % 3) : ord === 'hold' ? 2.5 + (b.id % 3) * 0.8 : ord === 'guard' && b._sg ? (b._sg.stop || 1.5) : 4;
+  // spread out a little around the anchor instead of stacking on one block
+  const ang = (b.id * 2.399) % (Math.PI * 2), off = ord === 'guard' && b._sg ? 0 : ord === 'camp' || ord === 'regroup' ? 2.5 : 1.2;
+  const done = tcWalkTo(b, A[0] + Math.cos(ang) * off, A[1] + Math.sin(ang) * off, stop);
+  if (done && ord === 'regroup') { /* stay at base until told otherwise */ }
+  return r;
+};
+
+// ---------- giving orders ----------
+function tcAimedEnemy() {
+  const d = player.look(), ox = player.x, oy = player.y + player.eyeH, oz = player.z;
+  let best = null, ba = 0.07;                                                                       // ~4 degrees
+  for (const m of mobs) {
+    if (m.dead || m.team === player.team) continue;
+    const vx = m.x - ox, vy = m.y + 0.9 - oy, vz = m.z - oz, L = Math.hypot(vx, vy, vz); if (L > 120) continue;
+    const c = (vx * d[0] + vy * d[1] + vz * d[2]) / L, ang = Math.acos(clamp(c, -1, 1)) - Math.atan(0.5 / L);
+    if (ang < ba) { ba = ang; best = m; }
+  }
+  return best;
+}
+function teamOrder(o) {
+  if (!tcOn() || player.dead) return;
+  TEAMCMD.ord = o; TEAMCMD.ordT = performance.now(); TEAMCMD.focus = null; TEAMCMD.anchor = null;
+  let extra = '';
+  if (o === 'attack') { const f = tcAimedEnemy(); if (f) { TEAMCMD.focus = f; extra = ` → focus ${f.name}`; } }
+  if (o === 'hold') TEAMCMD.anchor = [player.x, player.z];
+  const mates = mobs.filter(m => !m.dead && !m.isPlayer && m.team === player.team);
+  for (const m of mates) { m.ai.t = null; m.ai.retarget = 0; if (m.ai.x) m.ai.x.rt = 0; }
+  feed(`Order: ${TC_ORDERS[o]}${extra}`, '#ffff70');
+  if (mates.length) { const m = mates[(Math.random() * mates.length) | 0], R = TC_REPLY[o]; feed(`${m.name}: ${R[(Math.random() * R.length) | 0]}`, '#ff9090'); }
+  if (typeof sfx === 'function') sfx('click', player.x, player.y, player.z, 0.6);
+}
+const _pressTC = press;
+press = function (code) {
+  if (tcOn() && inGame() && player && !player.dead) {
+    const open = tcMenuT && performance.now() - tcMenuT < 4000;
+    if (code === KB.cmdMenu || code === 'NumpadAdd') { tcMenuT = open ? 0 : performance.now(); return; }
+    if (open) {
+      const m = /^(Digit|Numpad)([1-5])$/.exec(code);
+      if (m) { tcMenuT = 0; teamOrder(TC_MENU[+m[2] - 1]); return; }                              // doesn't change your hotbar slot
+      if (code === 'Escape' || code === 'Backspace') { tcMenuT = 0; return; }
+    }
+  }
+  _pressTC(code);
+};
+
+// ---------- HUD ----------
+const _drawHUDTC = drawHUD;
+drawHUD = function (a) {
+  _drawHUDTC(a);
+  if (state !== 'play' || !tcOn() || player.dead || (game && game.prep)) return;
+  const now = performance.now(), mates = mobs.filter(m => !m.dead && !m.isPlayer && m.team === player.team).length;
+  if (!mates) return;
+  const fresh = now - TEAMCMD.ordT < 1500;
+  let s = `TEAM: ${TC_ORDERS[TEAMCMD.ord]}`;
+  if (TEAMCMD.ord === 'attack' && TEAMCMD.focus && !TEAMCMD.focus.dead) s += ` (${TEAMCMD.focus.name})`;
+  if (!TEAMCMD.enemyAwake && !TEAMCMD.siege) s += '  ·  enemy is waiting at their base';
+  txt(s, W / 2, 26, fresh ? 26 : 20, fresh ? '#ffff70' : 'rgba(255,255,255,0.8)', 'center');
+  const key = (KB.cmdMenu || 'Equal').replace('Key', '').replace('Equal', '+');
+  if (tcMenuT && now - tcMenuT < 4000) {
+    const lines = ['1  Follow me', '2  Attack (aim at one = focus)', '3  Hold here', '4  Help me', '5  Regroup at base'];
+    lines.forEach((l, i) => txt(l, W / 2, 60 + i * 24, 20, TC_MENU[i] === TEAMCMD.ord ? '#ffff70' : '#ffffff', 'center'));
+  } else if (now - TEAMCMD.hintT < 12000) txt(`Press ${key} for team orders`, W / 2, 52, 18, 'rgba(255,255,160,0.9)', 'center');
+};
+
+// ---------- "Follow me" follows your actual path: down your tunnels, through doors, up your stairs ----------
+// Your footsteps are remembered (about the last 300 blocks). When you're underground (or your teammate is, or it can't
+// get to you in a straight line) a following teammate walks your exact route instead of beelining.
+const TC_TRAIL = [];
+const tcRoofed = m => { const x = Math.floor(m.x), y = ffloor(m.y), z = Math.floor(m.z); for (let k = 2; k <= 4; k++) if (isSolid(getB(x, y + k, z))) return true; return false; };
+const _gameTickFollowTrail = gameTick;
+gameTick = function (...a) {
+  const t0 = tick, r = _gameTickFollowTrail(...a);
+  if (tick !== t0 && tcOn() && !player.dead && tick % 2 === 0) {
+    const L = TC_TRAIL[TC_TRAIL.length - 1];
+    if (!L || Math.hypot(player.x - L[0], player.z - L[2]) > 0.7 || Math.abs(player.y - L[1]) > 0.6) { TC_TRAIL.push([player.x, player.y, player.z]); if (TC_TRAIL.length > 450) TC_TRAIL.splice(0, 50); for (const m of mobs) if (m._trI !== undefined) m._trI = Math.max(0, m._trI - (TC_TRAIL.length === 400 ? 50 : 0)); }
+  }
+  return r;
+};
+const _startGameTrail = startGame;
+startGame = function (...a) { TC_TRAIL.length = 0; return _startGameTrail(...a); };
+G.startGame = startGame;
+const _respawnTrail = respawn;
+respawn = function (m, ...rest) { if (m === player) TC_TRAIL.length = 0; return _respawnTrail(m, ...rest); };
+function tcTrailWalk(b) {
+  const d = Math.hypot(player.x - b.x, player.z - b.z), dy = player.y - b.y;
+  if (d < 3 && Math.abs(dy) < 2) { b._trI = undefined; return false; }
+  const need = tcRoofed(player) || tcRoofed(b) || Math.abs(dy) > 3.5;
+  if (!need || TC_TRAIL.length < 2) { b._trI = undefined; return false; }
+  if (b._trI === undefined || b._trI >= TC_TRAIL.length) {                                  // join the trail at the nearest point
+    let bi = TC_TRAIL.length - 1, bd = 1e9;
+    for (let i = TC_TRAIL.length - 1; i >= 0; i--) { const q = TC_TRAIL[i], e = Math.hypot(q[0] - b.x, (q[1] - b.y) * 2, q[2] - b.z); if (e < bd) { bd = e; bi = i; } }
+    if (bd > 60) { b._trI = undefined; return false; }
+    b._trI = bi;
+  }
+  // skip ahead to the furthest point of your path (within the next 25) that it's already standing near
+  for (let i = Math.min(TC_TRAIL.length - 1, b._trI + 25); i > b._trI; i--) { const p = TC_TRAIL[i]; if (Math.hypot(p[0] - b.x, p[2] - b.z) < 1.6 && Math.abs(p[1] - b.y) < 1.3) { b._trI = i; break; } }
+  let q = TC_TRAIL[b._trI];
+  while (b._trI < TC_TRAIL.length - 1 && Math.hypot(q[0] - b.x, q[2] - b.z) < 1.1 && Math.abs(q[1] - b.y) < 1.3) { b._trI++; q = TC_TRAIL[b._trI]; }
+  const dx = q[0] - b.x, dz = q[2] - b.z, dd = Math.hypot(dx, dz);
+  lookAt(b, q[0], b.y + b.eyeH + (q[1] - b.y) * 0.5, q[2], 30);
+  b.in = { f: dd > 0.25 ? 1 : 0, s: 0, jump: !!(b.onGround && (q[1] > b.y + 0.5 || b.hc)) };
+  b.sprinting = d > 5 && !tcRoofed(b);
+  b.sneaking = false;
+  return true;
+}
+
+// ---------- a following teammate that's stuck: climb first, then build, dig only as a last resort ----------
+// Every 2 s it checks whether it got closer to you (or further along your trail). Stuck once -> CLIMB: it keeps walking at
+// you, jumps up steps, pillars up with blocks where the way up is a wall or you're above it, and bridges gaps. Still stuck
+// 4 s later -> DIG: it mines toward you (or toward the next point of your tunnel if you're underground) and steps up.
+// As soon as it's moving again it goes back to just walking / following your path.
+function tcFollowTarget(b) {
+  if (b._trI !== undefined && TC_TRAIL.length) { const q = TC_TRAIL[Math.min(b._trI, TC_TRAIL.length - 1)]; return { x: q[0], y: q[1], z: q[2], dead: false, team: '__trail', box: player.box ? () => [q[0] - 0.3, q[1], q[2] - 0.3, q[0] + 0.3, q[1] + 1.8, q[2] + 0.3] : undefined }; }
+  return player;
+}
+function tcClimb(b, t) {
+  const fx = Math.floor(b.x), fy = ffloor(b.y), fz = Math.floor(b.z);
+  const dx = t.x - b.x, dz = t.z - b.z, hd = Math.hypot(dx, dz) || 1, dy = t.y - b.y, ux = dx / hd, uz = dz / hd;
+  lookAt(b, t.x, b.y + b.eyeH, t.z, 30);
+  const ax = Math.floor(b.x + ux * 0.8), az = Math.floor(b.z + uz * 0.8);
+  const wall = isSolid(getB(ax, fy, az)) || isSolid(getB(ax, fy + 1, az));
+  const tall = wall && isSolid(getB(ax, fy + 1, az));
+  const hasBlk = b.inv.some(i => i && i.k === 'block' && i.n > 0);
+  if (!hasBlk) { const k = b.inv.findIndex(x => !x); if (k >= 0) b.inv[k] = { k: 'block', id: B.COBBLE, n: 32 }; }
+  // a gap in front: bridge it
+  if (!wall && dy > -2 && !hasGroundBelow(b.x + ux * 1.0, b.y, b.z + uz * 1.0, 3) && b.onGround) {
+    if (typeof botPlace === 'function') botPlace(b, ax, fy - 1, az);
+    b.in = { f: 0.4, s: 0, jump: false }; b.sneaking = true; return true;
+  }
+  // a wall two high, or you're well above: pillar up (jump and put a block under its feet)
+  if ((tall || (dy > 1.5 && hd < 3)) && fy < t.y + 0.5) {
+    if (!b.onGround && getB(fx, Math.floor(b.y) - 1, fz) === 0 && b.y - Math.floor(b.y) < 0.9 && typeof botPlace === 'function') botPlace(b, fx, Math.floor(b.y) - 1, fz);
+    b.pitch = lerp(b.pitch, 80, 0.3);
+    b.vx += (fx + 0.5 - b.x) * 0.1; b.vz += (fz + 0.5 - b.z) * 0.1;               // stay centred on its own column
+    if (b.onGround && fy >= t.y - 0.5) { b.in = { f: 1, s: 0, jump: true }; return true; }   // high enough: step across to you
+    b.in = { f: 0, s: 0, jump: true }; b.sneaking = false; return true;
+  }
+  // a single step: walk into it and jump
+  b.in = { f: 1, s: 0, jump: !!(b.onGround && (wall || dy > 0.6)) }; b.sneaking = false;
+  return true;
+}
+function tcFollowStuck(b) {
+  const X = b.ai && b.ai.x; if (!X) return false;
+  const d = Math.hypot(player.x - b.x, player.y - b.y, player.z - b.z), up = player.y - b.y, under = tcRoofed(player);
+  let F = b._fst;
+  if (!F || F.under !== under) { if (F && F.stage === 2) X.seek = null; F = b._fst = { d, t: tick, n: 0, stage: 0, tri: b._trI || 0, px: b.x, py: b.y, pz: b.z, under }; }   // you went down / came up: start fresh
+  if (b.onGround && d < 3.2 && up < 1.5) { if (F.stage === 2) X.seek = null; F.stage = 0; F.n = 0; F.d = d; return false; }
+  if (tick - F.t >= 40) {
+    const toward = d < F.d - 1 || (b._trI !== undefined && b._trI > F.tri + 1);
+    const went = Math.hypot(b.x - F.px, b.z - F.pz) + Math.max(0, b.y - F.py);
+    if (F.stage === 0) {
+      F.n = toward || went > 1.6 ? 0 : F.n + 1;
+      if (F.n >= 1 && (d > 4.5 || up > 1.5)) { F.stage = 1; F.st = tick; F.best = d; }
+    } else if (F.stage === 1) {
+      if (d < F.best - 1 || b.y > F.py + 0.9) { F.best = Math.min(F.best, d); F.st = tick; }       // still getting somewhere (closer, or higher)
+      else if (tick - F.st >= 60) { F.stage = 2; F.dig = tick; F.best = d; X.seek = { t: 0 }; }    // 3 s without headway: dig (they mine instantly)
+    } else if (F.stage === 2) {
+      if (d < F.best - 2) { F.stage = 1; F.st = tick; F.best = d; X.seek = null; }                  // the way is open again
+    }
+    F.d = d; F.t = tick; F.tri = b._trI || 0; F.px = b.x; F.py = b.y; F.pz = b.z;
+  }
+  if (F.stage === 1) return tcClimb(b, tcFollowTarget(b));
+  if (F.stage === 2) {
+    if (tick - F.dig > 500 || typeof doSeek !== 'function') { F.stage = 0; F.n = 0; X.seek = null; return false; }
+    if (!X.seek) X.seek = { t: 0 };
+    if (!doSeek(b, tcFollowTarget(b), X)) { F.stage = 1; F.st = tick; X.seek = null; }
+    return true;
+  }
+  return false;
+}
+
+// ---------- teammates obey your order over their own plans ----------
+// Their own survival / movement plans used to take over whatever you'd ordered: running off to heal, digging a deep
+// hideout and sealing themselves in (that's how they got stuck underground), tunnelling, pillaring, bridging, kiting with
+// a bow, elytra flights and dogfights. Under any order except Attack those are cancelled: they heal by eating while they
+// do what you said. (Under Attack they're free to fight their own way.)
+function tcObey(b) {
+  const X = b.ai && b.ai.x;
+  if (X && X.plan && X.plan !== 'fight' && !(X.plan === 'seek' && b._fst && b._fst.stage === 2)) {
+    X.plan = 'fight'; X.planT = 0; X.hide = null; X.dig = null; X.fleeT = 0; X.hitRun = false; if (!(b._fst && b._fst.stage === 2)) X.seek = null;
+  }
+  if (b._ely && typeof elyEnd === 'function') elyEnd(b);
+  if (b._dog && typeof dogEnd === 'function') dogEnd(b);
+  b._elyCD = Math.max(b._elyCD || 0, tick + 100); b._dogCD = Math.max(b._dogCD || 0, tick + 100);
+}
+// ---------- never left stuck underground ----------
+// A teammate that is underground when you aren't (and it isn't on its way to you through your tunnel) climbs out:
+// it digs up through the roof and pillars to the surface. Teammates carry 32 cobblestone for this.
+function tcUnstuckUnder(b, ord) {
+  if (b.ai.t && !b.ai.t.dead) return false;
+  if (!tcRoofed(b) || tcRoofed(player) || (b._fst && b._fst.stage === 2) || b._trI !== undefined) { b._upT = 0; return false; }
+  // really buried: at least 3 solid blocks in the 6 above its head (a roof or a ceiling is 1-2), and below the ground line
+  const fx = Math.floor(b.x), fz = Math.floor(b.z), fy = ffloor(b.y);
+  let solid = 0; for (let k = 2; k <= 7; k++) if (isSolid(getB(fx, fy + k, fz))) solid++;
+  const surf = spawns && spawns.H ? spawns.H[clamp(fx, 0, WX - 1) * WZ + clamp(fz, 0, WZ - 1)] + 1 : fy + 8;
+  if (b.y >= surf - 0.6 || (solid < 3 && !(b._upT >= 30))) { b._upT = 0; return false; }   // once it starts climbing out it keeps going
+  b._upT = (b._upT || 0) + 1;
+  if (b._upT < 30) return false;                                                    // give it a moment to walk out by itself
+  if (!b.inv.some(i => i && i.k === 'block' && i.n > 0)) { const k = b.inv.findIndex(x => !x); if (k >= 0) b.inv[k] = { k: 'block', id: B.COBBLE, n: 32 }; }
+  const X = b.ai.x || {};
+  if (typeof digUp === 'function' && digUp(b, X, surf)) return true;
+  b._upT = 0; return false;
+}
+const _startGameMateBlocks = startGame;
+startGame = function (...a) {
+  const r = _startGameMateBlocks(...a);
+  if (game && !game.mafia && CFG.mode === 'teams' && player) for (const m of mobs) {
+    if (m.isPlayer || m.team !== player.team || m.inv.some(i => i && i.k === 'block')) continue;
+    const k = m.inv.findIndex(x => !x); if (k >= 0) { m.inv[k] = { k: 'block', id: B.COBBLE, n: 32 }; m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows })); }
+  }
+  return r;
+};
+G.startGame = startGame;
+
+// ---------- Attack = charge: teammates go in with sword / axe / mace instead of standing back with a bow ----------
+// While the order is Attack they can't draw a bow (unless the enemy is flying with an elytra) and don't kite; a drawn
+// bow is put away and they sprint straight at their target.
+function tcCharge(b) {
+  const X = b.ai && b.ai.x;
+  if (X && X.plan === 'kite') { X.plan = 'fight'; X.planT = 0; X.kiteT = 0; }
+  if (b.using === 'bow') { b.using = null; b.useT = 0; if (b.ai.weaponSlot >= 0) holdSlot(b, b.ai.weaponSlot); }
+  if (b.held && b.held.k === 'bow' && b.ai.weaponSlot >= 0) holdSlot(b, b.ai.weaponSlot);
+}
+const _slotOfCharge = Mob.prototype.slotOf;
+Mob.prototype.slotOf = function (k) { if (k === 'bow' && this._noBow) return -1; return _slotOfCharge.call(this, k); };
+
+// ---------- under your orders teammates don't go digging after enemies ----------
+// Their own "dig / tunnel / pillar / bridge / kite / hide / flee to reach the target" plans were picked again inside their
+// think, after the order check, so underground they'd dig off to the next enemy instead of coming back to you. Under any
+// order except Attack those plans are refused right where they're chosen (their own stuck-digging toward you still works).
+const _choosePlanObey = choosePlan;
+choosePlan = function (b, t, X) {
+  const p = _choosePlanObey(b, t, X);
+  if (!tcOn() || !b || b.isPlayer || b.team !== player.team || TEAMCMD.ord === 'attack') return p;
+  if (p === 'fight' || (p === 'seek' && b._fst && b._fst.stage === 2)) return p;
+  if (['seek', 'tunnel', 'pillar', 'bridge', 'kite', 'hide', 'flee', 'tower'].includes(p)) {
+    X.seek = (b._fst && b._fst.stage === 2) ? X.seek : null; X.dig = null; X.hide = null; X.plan = 'fight';
+    return 'fight';
+  }
+  return p;
+};
+// ===== jh-caves: a big cave network in the Big Biome World (and Forest / Snowy Peaks / Desert Canyon) =====
+// After the terrain is built, a cave network is carved through the rock: ~150 long winding tunnels at every depth that keep
+// splitting into side branches (so they join up into one big system), ~40 wide cave mouths that start on the surface and
+// slope down into it, and ~16 big caverns where tunnels pass. Caves never cut into bedrock, never open under lakes / rivers / the sea (no flooding) and leave the start
+// area in the middle alone. Some cave floors get gravel, and the deepest caverns may have a small lava pool.
+const CAVES = { worms: 150, mouths: 40, branch: 0.035, caverns: 16, startClear: 16 };
+const _genWorldCaves = NEW_MAPS.world;
+NEW_MAPS.world = function (seed) {
+  _genWorldCaves(seed);
+  carveCaves(seed);
+  fillUnderLava();
+};
+// lava never floats on nothing: any air under a lava block becomes lava down to the floor (up to 4 deep), then stone
+function fillUnderLava() {
+  if (!B.LAVA) return;
+  for (let x = 1; x < WX - 1; x++) for (let z = 1; z < WZ - 1; z++) for (let y = WY - 2; y > 1; y--) {
+    if (getB(x, y, z) !== B.LAVA || getB(x, y - 1, z)) continue;
+    let yy = y - 1, n = 0;
+    while (yy > 1 && !getB(x, yy, z) && n < 4) { rawSet(x, yy, z, B.LAVA); yy--; n++; }
+    if (yy > 1 && !getB(x, yy, z)) rawSet(x, yy, z, B.STONE);
+    y = yy;                                                     // don't re-fill below what was just filled
+  }
+}
+// the other big overworld maps get the same cave network (not the swamp: it's mostly water)
+for (const k of ['forest', 'peaks', 'canyon']) if (NEW_MAPS[k]) { const g = NEW_MAPS[k]; NEW_MAPS[k] = function (seed) { g(seed); carveCaves(seed); fillUnderLava(); }; }
+function carveCaves(seed) {
+  srand(seed + 909);
+  const H = spawns && spawns.H, SEA = 15;
+  const topAt = (x, z) => H ? H[x * WZ + z] : topY(x, z);
+  const cx = WX / 2, cz = WZ / 2;
+  const carveable = id => id === B.STONE || id === B.DIRT || id === B.SANDSTONE || id === B.GRASS || id === B.SAND || id === B.SNOW || id === B.GRAVEL || id === B.COBBLE;
+  const wet = (x, y, z) => { for (const [a, b, c] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 2, 0]]) { const id = getB(x + a, y + b, z + c); if (id === B.WATER || id === B.ICE || (B.LAVA && id === B.LAVA)) return true; } return false; };
+  function blob(px, py, pz, r) {
+    if (Math.hypot(px - cx, pz - cz) < CAVES.startClear + r) return;
+    const R = Math.ceil(r);
+    for (let dx = -R; dx <= R; dx++) for (let dy = -R; dy <= R; dy++) for (let dz = -R; dz <= R; dz++) {
+      if (dx * dx + dy * dy * 1.6 + dz * dz > r * r) continue;                               // a bit flattened: walkable floors
+      const x = Math.floor(px + dx), y = Math.floor(py + dy), z = Math.floor(pz + dz);
+      if (x < 2 || z < 2 || x >= WX - 2 || z >= WZ - 2 || y < 2 || y >= WY - 2) continue;
+      if (!carveable(getB(x, y, z)) || wet(x, y, z)) continue;
+      if (topAt(x, z) <= SEA && y >= topAt(x, z) - 3) continue;                              // never open under water
+      rawSet(x, y, z, 0);
+      // anything that was standing on the carved block (flowers, grass) would float: clear it too
+      const up = getB(x, y + 1, z); if (up && BL[up] && !BL[up].solid && up !== B.WATER && up !== B.LAVA) rawSet(x, y + 1, z, 0);
+    }
+  }
+  const floorTouch = [];
+  // a queue of worms: deep tunnels, plus wide cave mouths that start on the surface and dig down into the network;
+  // every tunnel sometimes splits into a side branch, so they join up into one big system
+  const Q = [];
+  for (let tries = 0, w = 0; w < CAVES.worms + CAVES.mouths && tries < (CAVES.worms + CAVES.mouths) * 8; tries++) {
+    const x = 6 + rnd() * (WX - 12), z = 6 + rnd() * (WZ - 12), top = topAt(Math.floor(x), Math.floor(z));
+    if (top <= SEA + 1 || Math.hypot(x - cx, z - cz) < CAVES.startClear + 6) continue;
+    const mouth = w >= CAVES.worms;
+    Q.push(mouth ? { x, z, y: top + 1, yaw: rnd() * Math.PI * 2, pitch: -0.5 - rnd() * 0.2, r: 2.4 + rnd() * 0.8, len: 70 + ((rnd() * 70) | 0), mouth: true }
+                 : { x, z, y: 3 + rnd() * Math.max(2, top - 8), yaw: rnd() * Math.PI * 2, pitch: (rnd() - 0.5) * 0.3, r: 1.5 + rnd() * 0.9, len: 90 + ((rnd() * 130) | 0) });
+    w++;
+  }
+  let budget = 900;                                                                                   // max side branches
+  while (Q.length) {
+    const Wm = Q.pop(); let { x, y, z, yaw, pitch, r } = Wm;
+    for (let i = 0; i < Wm.len; i++) {
+      blob(x, y, z, r);
+      x += Math.cos(yaw) * Math.cos(pitch); z += Math.sin(yaw) * Math.cos(pitch); y += Math.sin(pitch);
+      yaw += (rnd() - 0.5) * 0.35; pitch = pitch * 0.9 + (rnd() - 0.5) * 0.16;
+      if (Wm.mouth) { if (i < 14) pitch = Math.min(pitch, -0.35); else pitch = Math.max(pitch, -0.3); r = Math.max(1.6, r - 0.03); }
+      if (y < 3) { y = 3; pitch = Math.abs(pitch) * 0.5; }
+      const t = topAt(clamp(Math.floor(x), 0, WX - 1), clamp(Math.floor(z), 0, WZ - 1));
+      if ((!Wm.mouth || i > 14) && y > t - 4) { y = t - 4; pitch = -Math.abs(pitch) - 0.05; }     // stay underground once in
+      r = clamp(r + (rnd() - 0.5) * 0.25, 1.3, Wm.mouth && i < 14 ? 3.2 : 2.7);
+      if (x < 4 || z < 4 || x > WX - 4 || z > WZ - 4) break;
+      if (i % 25 === 24) floorTouch.push([x, y, z]);
+      if (budget > 0 && i > 8 && rnd() < CAVES.branch) {
+        budget--;
+        Q.push({ x, y, z, yaw: yaw + (rnd() < 0.5 ? 1 : -1) * (0.8 + rnd() * 0.9), pitch: (rnd() - 0.5) * 0.5, r: Math.max(1.3, r * (0.7 + rnd() * 0.3)), len: 30 + ((rnd() * 70) | 0) });
+      }
+    }
+  }
+  // big caverns where tunnels pass
+  for (let c = 0; c < CAVES.caverns && floorTouch.length; c++) {
+    const [x, y, z] = floorTouch[(rnd() * floorTouch.length) | 0];
+    const r = 4 + rnd() * 4;
+    blob(x, y + 1, z, r);
+    // small lava pool on the floor of a deep cavern
+    if (B.LAVA && y < 9 && rnd() < 0.5) {
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+        const xx = Math.floor(x + dx), zz = Math.floor(z + dz); let yy = Math.floor(y + 1);
+        while (yy > 2 && !getB(xx, yy - 1, zz)) yy--;
+        if (Math.hypot(dx, dz) < 1.8 && !getB(xx, yy, zz) && isSolid(getB(xx, yy - 1, zz))) rawSet(xx, yy - 1, zz, B.LAVA);
+      }
+    }
+  }
+  // gravel patches on cave floors
+  if (B.GRAVEL) for (let i = 0; i < 400; i++) {
+    const x = 3 + ((rnd() * (WX - 6)) | 0), z = 3 + ((rnd() * (WZ - 6)) | 0), t = topAt(x, z);
+    for (let y = 3; y < t - 2; y++) if (!getB(x, y, z) && getB(x, y - 1, z) === B.STONE) { rawSet(x, y - 1, z, B.GRAVEL); break; }
+  }
+}
+// ===== jl-totemnoimmune: short immunity after a totem pops =====
+// Popping a totem used to make you (or a bot) immune for 1.5 s; then it was removed entirely; now it's 0.85 s (17 ticks).
+// The half-second hit cooldown from the blow that popped it is cleared, so the 0.85 s is all there is. The 6 gold hearts
+// the totem gives still soak damage after that.
+const TOTEM_IMMUNE_TICKS = 17;
+const _dieNoTotemImmune = die;
+die = function (t, src) {
+  const r = _dieNoTotemImmune(t, src);
+  if (t && !t.dead && (t.totemImmuneUntil || 0) > tick) { t.totemImmuneUntil = tick + TOTEM_IMMUNE_TICKS; t.invul = 0; }
+  return r;
+};
+// ===== jm-lava: real lava everywhere, that looks like lava and flows (slower than water) =====
+// 1) Lava gets its own block number (70) and texture slot (64). It used to be block 34 / texture 39, which the Mafia files
+//    reuse for their chest, so in the Mafia build poured lava turned into a glitchy half-chest block.
+// 2) A brighter molten texture: orange with yellow-hot veins and a few dark crust flecks.
+// 3) Lava flows like the water does (j0), but slower and shorter, like Minecraft: one ring every 1.5 s (water: 0.5 s),
+//    3 blocks out (water: 5), lower with each ring, falls over edges and spreads again, dries up ring by ring when the
+//    source is scooped. Where flowing lava meets water it still hardens (cobblestone / obsidian). Map lava (lakes,
+//    ravines) is source lava and only starts flowing if something next to it changes.
+(function () {
+  srand(4343);
+  const f = []; for (let i = 0; i < 256; i++) f.push(rnd());
+  makeTile2(64, (x, y) => {
+    const v = (Math.sin(x * 0.8 + y * 0.35) + Math.cos(y * 0.9 - x * 0.45)) * 0.22 + f[y * 16 + x] * 0.45 + 0.3;
+    if (v > 0.86) return [255, 236, 120, 255];                     // white-hot
+    if (v > 0.68) return [255, 178, 40, 255];                      // yellow
+    if (v > 0.42) return [244, 108, 14, 255];                      // orange
+    if (v > 0.2) return [206, 62, 8, 255];                         // red-orange
+    return [120, 26, 6, 255];                                      // crust
+  });
+  const old = BL[B.LAVA] || {};
+  defB(70, 'Lava', [64, 64, 64], -1, null, { solid: false, opaque: false, liquid: true, drop: 0, color: '#ff7a14', friction: old.friction || 0.6 });
+  B.LAVA = 70;
+  atlasTex.needsUpdate = true;
+})();
+
+const LFLOW = { range: 3, every: 30, maxCells: 3000 };
+const LLVL = new Map();                // "x,y,z" -> 0 (falling) or 1..3 (flowing). Lava NOT in here is source lava.
+let LACT = new Set(), _lfApplying = false;
+const isLava = (x, y, z) => getB(x, y, z) === B.LAVA;
+const lReplace = id => id === 0 || id === B.WEB || (typeof PLANTS !== 'undefined' && PLANTS.has(id));
+function lLevel(x, y, z) { const v = LLVL.get(wkey(x, y, z)); return v === undefined ? 0 : v; }
+function lHeight(x, y, z) { if (isLava(x, y + 1, z)) return 1; const v = LLVL.get(wkey(x, y, z)); return v ? 0.875 - v * 0.2 : 0.875; }
+function lCanSpread(x, y, z) { const below = getB(x, y - 1, z); if (below === 255) return true; if (lReplace(below)) return false; return below !== B.LAVA || !LLVL.has(wkey(x, y - 1, z)); }
+function lActivate(x, y, z) { LACT.add(wkey(x, y, z)); for (const [a, b, c] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) LACT.add(wkey(x + a, y + b, z + c)); }
+function lOwnerNear(x, y, z) { for (const [a, b, c] of [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) { const o = lavaOwner.get(wkey(x + a, y + b, z + c)); if (o) return o; } return null; }
+function lSet(x, y, z, lvl) {
+  const k = wkey(x, y, z);
+  _lfApplying = true;
+  try {
+    if (lvl === null) { LLVL.delete(k); lavaFlowCells.delete(k); lavaOwner.delete(k); if (isLava(x, y, z)) setB(x, y, z, 0); }
+    else { const o = lOwnerNear(x, y, z); if (!isLava(x, y, z)) setB(x, y, z, B.LAVA); LLVL.set(k, lvl); lavaFlowCells.add(k); if (o) lavaOwner.set(k, o); }
+  } finally { _lfApplying = false; }
+  markDirty(x, z); markDirty(x - 1, z); markDirty(x + 1, z); markDirty(x, z - 1); markDirty(x, z + 1);
+  lActivate(x, y, z);
+}
+function lavaStep() {
+  if (!LACT.size) return;
+  const cells = LACT; LACT = new Set();
+  const changes = [], seen = new Set();
+  for (const k of cells) {
+    const p = k.split(','), x = +p[0], y = +p[1], z = +p[2];
+    if (isLava(x, y, z)) {
+      if (LLVL.has(k)) {
+        let want = null; const cur = LLVL.get(k);
+        if (isLava(x, y + 1, z)) want = 0;
+        else if (cur > 0) {
+          let best = 99;
+          for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            if (!isLava(x + a, y, z + c) || !lCanSpread(x + a, y, z + c)) continue;
+            const l = lLevel(x + a, y, z + c); if (l < cur && l + 1 < best) best = l + 1;
+          }
+          if (best <= LFLOW.range) want = best;
+        }
+        if (want !== LLVL.get(k)) { changes.push([x, y, z, want]); seen.add(k); continue; }
+      }
+      const l = lLevel(x, y, z), below = getB(x, y - 1, z);
+      if (lReplace(below) && below !== 255) { const bk = wkey(x, y - 1, z); if (!seen.has(bk)) { changes.push([x, y - 1, z, 0]); seen.add(bk); } continue; }
+      if (!lCanSpread(x, y, z) || l >= LFLOW.range) continue;
+      for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + a, nz = z + c, nk = wkey(nx, y, nz), nid = getB(nx, y, nz);
+        if (nid === 255 || seen.has(nk)) continue;
+        if (lReplace(nid)) { changes.push([nx, y, nz, l + 1]); seen.add(nk); }
+        else if (nid === B.LAVA && LLVL.has(nk) && LLVL.get(nk) > l + 1) { changes.push([nx, y, nz, l + 1]); seen.add(nk); }
+      }
+    } else if (LLVL.has(k)) { LLVL.delete(k); lavaFlowCells.delete(k); }
+  }
+  if (LLVL.size > LFLOW.maxCells) for (let i = changes.length - 1; i >= 0; i--) if (changes[i][3] !== null && !LLVL.has(wkey(changes[i][0], changes[i][1], changes[i][2]))) changes.splice(i, 1);
+  for (const [x, y, z, l] of changes) { if (l !== null && !isLava(x, y, z) && !lReplace(getB(x, y, z))) continue; lSet(x, y, z, l); }
+  if (changes.length && typeof quenchLava === 'function') quenchLava();
+}
+// pouring: let the old code place it (owner, sounds, water contact), then take back its instant spread and flow instead
+const _placeLavaFlow = placeLava;
+placeLava = function (x, y, z, owner) {
+  const r = _placeLavaFlow(x, y, z, owner);
+  if (!r) return r;
+  const k = wkey(x, y, z), flows = lavaFlows.get(k);
+  if (flows) {
+    _lfApplying = true;
+    try { for (const [a, b, c] of flows) { const fk = wkey(a, b, c); if (lavaFlowCells.has(fk) && !LLVL.has(fk) && isLava(a, b, c)) { lavaFlowCells.delete(fk); lavaOwner.delete(fk); setB(a, b, c, 0); } } }
+    finally { _lfApplying = false; }
+    lavaFlows.delete(k);
+  }
+  if (isLava(x, y, z)) { LLVL.delete(k); lavaFlowCells.delete(k); lActivate(x, y, z); }
+  return r;
+};
+const _setBLavaFlow = setB;
+setB = function (x, y, z, id) {
+  const r = _setBLavaFlow(x, y, z, id);
+  if (r && !_lfApplying && state === 'play') {
+    const k = wkey(x, y, z);
+    if (id !== B.LAVA && LLVL.has(k)) { LLVL.delete(k); lavaFlowCells.delete(k); }
+    if (id === B.LAVA && !lavaFlowCells.has(k)) LLVL.delete(k);
+    lActivate(x, y, z);
+  }
+  return r;
+};
+let _lfT = 0;
+const _gameTickLavaFlow = gameTick;
+gameTick = function (...a) {
+  const t0 = tick, r = _gameTickLavaFlow(...a);
+  if (!game || tick === t0 || (typeof NET !== 'undefined' && NET.role === 'client')) return r;
+  if (++_lfT % LFLOW.every === 0) lavaStep();
+  return r;
+};
+const _startGameLavaFlow = startGame;
+startGame = function (...a) { LLVL.clear(); LACT = new Set(); return _startGameLavaFlow(...a); };
+G.startGame = startGame;
+// lower lava looks lower (same corner smoothing as water)
+const _quadLavaFlow = quad;
+quad = function (g, x, y, z, F, tile, sh, yTop) {
+  const n0 = g.p.length;
+  _quadLavaFlow(g, x, y, z, F, tile, sh, yTop);
+  if (yTop === undefined || yTop === 1 || !LLVL.size || getB(x, y, z) !== B.LAVA) return;
+  for (let k = 0; k < 4; k++) {
+    const c = F.c[k]; if (c[1] !== 1) continue;
+    let s = 0, n = 0, full = false;
+    for (const ox of [c[0] - 1, c[0]]) for (const oz of [c[2] - 1, c[2]]) {
+      const cx = x + ox, cz = z + oz; if (!isLava(cx, y, cz)) continue;
+      const h = lHeight(cx, y, cz); if (h >= 1) { full = true; break; } s += h; n++;
+    }
+    g.p[n0 + k * 3 + 1] = y + (full ? 1 : n ? s / n : yTop);
+  }
+};
+// ---- water and lava: only the blocks that actually touch harden ----
+// Pour water into lava and that lava block turns into cobblestone. Pour it onto or beside lava and every lava block
+// touching the water turns into cobblestone. As the water then flows, each lava block it runs into hardens too.
+// The rest of a lava lake or vein that the water never reaches stays lava.
+function quenchLavaAt(x, y, z) {
+  if (getB(x, y, z) !== B.LAVA) return false;
+  const k = x + ',' + y + ',' + z;
+  _lfApplying = true;
+  try { setB(x, y, z, B.COBBLE); } finally { _lfApplying = false; }
+  LLVL.delete(k); lavaFlowCells.delete(k); lavaOwner.delete(k); lavaFlows.delete(k);
+  burst(x + 0.5, y + 1, z + 0.5, 6, ['#dddddd', '#aaaaaa'], 1.1, 0.8, 0.1, -2);
+  return true;
+}
+const LAVA_SIDES = [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
+function quenchTouching(x, y, z) {                                   // lava next to a water block at x,y,z
+  let n = 0;
+  for (const [a, b, c] of LAVA_SIDES) if (quenchLavaAt(x + a, y + b, z + c)) n++;
+  return n;
+}
+const _placeWaterQuench = placeWater;
+placeWater = function (x, y, z) {
+  if (B.LAVA && getB(x, y, z) === B.LAVA) { quenchLavaAt(x, y, z); sfx('splash', x + 0.5, y + 0.5, z + 0.5, 0.7); return true; }   // poured straight into it
+  const n = B.LAVA ? quenchTouching(x, y, z) : 0;                                                                                 // onto it / beside it
+  if (n) sfx('splash', x + 0.5, y + 0.5, z + 0.5, 0.7);
+  return _placeWaterQuench(x, y, z);
+};
+// flowing water that runs into lava hardens just the lava it touches
+const _wSetQuench = wSet;
+wSet = function (x, y, z, lvl) {
+  const r = _wSetQuench(x, y, z, lvl);
+  if (lvl !== null && B.LAVA && getB(x, y, z) === B.WATER && quenchTouching(x, y, z)) sfx('splash', x + 0.5, y + 0.5, z + 0.5, 0.4);
+  return r;
+};
+// ===== jn-unseen: mace divers nobody is looking at stay unseen =====
+// Bots used to see every mace diver coming and side-step / shield / run. Now a bot only reacts to a diver it could
+// actually notice. A bot that is busy fighting someone else (or a guard on watch that isn't on alert) notices a diver
+// only if:
+//   - the diver is in front of where it's looking (within ~50 degrees of its view, so not straight above it),
+//   - or the diver is right beside it at head height (a dive from straight above stays unseen),
+//   - or the diver hit it in the last 3 s.
+// A bot that's free (no fight) and on alert keeps reacting like before. Same rule for dodging, shielding and running.
+function botNoticesDiver(b, o) {
+  if (b.lastAttacker === o && tick - (b.lastAttackT || -999) < 60) return true;
+  const busy = b.ai && b.ai.t && !b.ai.t.dead && b.ai.t !== o;
+  const sg = b._sg && b._sg.site, calm = sg && !(b._sg.site.alert > tick);
+  if (!busy && !calm) return true;
+  const dx = o.x - b.x, dy = o.y - (b.y + b.eyeH), dz = o.z - b.z, hd = Math.hypot(dx, dz);
+  if (hd < 2.5 && dy < 1) return true;                                    // right beside it at head height (not from above)
+  const cp = Math.cos(b.pitch * DEG), fx = -Math.sin(b.yaw * DEG) * cp, fy = -Math.sin(b.pitch * DEG), fz = Math.cos(b.yaw * DEG) * cp;
+  const L = Math.hypot(dx, dy, dz) || 1;
+  return (fx * dx + fy * dy + fz * dz) / L > Math.cos(50 * DEG);
+}
+const UNSEEN = new Set();                // divers the bot thinking right now hasn't noticed (the shield-block code checks it too)
+const _botTickUnseen = botTick;
+botTick = function (b) {
+  if (typeof DIVERS === 'undefined' || !DIVERS.length || !b || b.isPlayer || !b.ai) return _botTickUnseen(b);
+  const all = DIVERS.slice(), seen = all.filter(o => o.team === b.team || botNoticesDiver(b, o));
+  if (seen.length === all.length) return _botTickUnseen(b);
+  DIVERS.length = 0; DIVERS.push(...seen);
+  for (const o of all) if (!seen.includes(o)) UNSEEN.add(o);
+  const t0 = b.ai.t, yaw0 = b.yaw, pitch0 = b.pitch;
+  try { return _botTickUnseen(b); }
+  finally {
+    if (b.ai.t && UNSEEN.has(b.ai.t)) { b.ai.t = t0 && !t0.dead ? t0 : null; b.yaw = yaw0; b.pitch = pitch0; }   // can't go for someone it hasn't noticed
+    DIVERS.length = 0; DIVERS.push(...all); UNSEEN.clear();
+  }
+};
+// ===== jo-botextras: rocket drops, bots climb back out after underground fights, near-instant bot mining =====
+// 1) Every bot drops firework rockets when it dies: 4, plus any it was carrying for its elytra.
+// 2) A bot that is buried underground (3+ solid blocks above it, below the ground line) with nobody left to fight for
+//    3 s climbs back to the surface: it digs up through the roof and pillars up (it gets a few blocks for that). Sappers
+//    resting in their bunker stay put; your teammates under an order use their own rules (jg).
+// 3) Bots mine about 8x faster: most blocks go in one or two ticks; your teammates mine instantly (one block per tick)
+//    so they never get stuck in rock (cobwebs are left as they were: still slow on purpose).
+const BOTX = { rockets: 4, idle: 60, mine: 8 };
+// ---- 1) rockets ----
+const _dieRockets = die;
+die = function (t, src) {
+  const was = t && !t.dead;
+  const r = _dieRockets(t, src);
+  if (was && t.dead && !t.isPlayer && typeof spawnDrop === 'function' && !(typeof NET !== 'undefined' && NET.role === 'client') && t._rkDropT !== tick) {
+    t._rkDropT = tick;
+    spawnDrop({ k: 'rocket', n: BOTX.rockets + Math.max(0, t._elyRk | 0) }, t.x, t.y + 0.8, t.z);
+  }
+  return r;
+};
+// ---- 2) climb back out ----
+function botBuried(b) {
+  const fx = Math.floor(b.x), fz = Math.floor(b.z), fy = ffloor(b.y);
+  let solid = 0; for (let k = 2; k <= 7; k++) if (isSolid(getB(fx, fy + k, fz))) solid++;
+  const surf = spawns && spawns.H ? spawns.H[clamp(fx, 0, WX - 1) * WZ + clamp(fz, 0, WZ - 1)] + 1 : fy + 8;
+  return { buried: solid >= 3 && b.y < surf - 1.5, surf };
+}
+const _botTickResurface = botTick;
+botTick = function (b) {
+  if (!b || b.dead || b.isPlayer || !b.ai || !game || game.countdown > 0) return _botTickResurface(b);
+  const mateUnderOrders = typeof tcOn === 'function' && tcOn() && b.team === player.team;
+  const sapperHome = b._sapper && b._sg && b._sg.anchor && !b._sg.hunt && Math.hypot(b.x - b._sg.anchor[0], b.z - b._sg.anchor[1]) < 4;
+  const X = b.ai.x;
+  const busy = (b.ai.t && !b.ai.t.dead) || b.using || (X && X.plan && X.plan !== 'fight') || mateUnderOrders || sapperHome;
+  if (busy) { b._rsT = 0; return _botTickResurface(b); }
+  const B2 = botBuried(b);
+  const climbing = b._rsT >= BOTX.idle && spawns && spawns.H && b.y < B2.surf - 0.6;      // once it starts it keeps going (maps with a known ground line)
+  if (!B2.buried && !climbing) { b._rsT = 0; return _botTickResurface(b); }
+  b._rsT = (b._rsT || 0) + 1;
+  if (b._rsT < BOTX.idle) return _botTickResurface(b);
+  if (!b.inv.some(i => i && i.k === 'block' && i.n > 0)) { const k = b.inv.findIndex(x => !x); if (k >= 0) b.inv[k] = { k: 'block', id: B.COBBLE, n: 16 }; }
+  if (typeof digUp === 'function' && digUp(b, X || {}, B2.surf)) return;                    // climbing out
+  b._rsT = 0; return _botTickResurface(b);
+};
+// ---- 3) near-instant mining for bots ----
+const _tickMiningFast = tickMining;
+tickMining = function (e, hit) {
+  if (!e || e.isPlayer || !hit || !BL[hit.id] || hit.id === B.WEB) return _tickMiningFast(e, hit);
+  if (e.mineDelay > 1) e.mineDelay = 1;
+  const key = hit.x + ',' + hit.y + ',' + hit.z, p0 = e.mineKey === key ? (e.mineProg || 0) : 0;
+  const r = _tickMiningFast(e, hit);
+  if (e.mineKey === key && e.mineProg > p0) {
+    const mate = typeof player !== 'undefined' && player && e.team === player.team;              // your teammates: instant
+    e.mineProg += (e.mineProg - p0) * (mate ? 99 : BOTX.mine - 1);
+    if (e.mineProg >= 1) { e.mineDelay = 0; _tickMiningFast(e, hit); }                          // finish it this tick
+  }
+  return r;
+};
+
+// ---- 4) not everyone dives into your tunnel ----
+// When you're underground, only a couple of bots come down after you (plus sapper units, whose job that is). The rest
+// stay where they are (guarding their post) or pick another target, so you aren't swarmed in a 1-wide tunnel.
+const UNDER = { chasers: 2 };
+function bxUnder(m) {                                                // underground = well below the real ground line (even if
+  if (!m) return false;                                               // someone has dug a shaft down to it since)
+  const fx = Math.floor(m.x), fz = Math.floor(m.z), fy = ffloor(m.y);
+  if (spawns && spawns.H) return m.y < spawns.H[clamp(fx, 0, WX - 1) * WZ + clamp(fz, 0, WZ - 1)] - 3;
+  let solid = 0; for (let k = 2; k <= 6; k++) if (isSolid(getB(fx, fy + k, fz))) solid++;
+  return solid >= 2;
+}
+const CHASE = new Map();                                            // target -> Map(bot -> last tick it was chasing)
+function bxChasers(t) {
+  const M = CHASE.get(t); if (!M) return 0;
+  for (const [o, last] of M) if (o.dead || o.ai.t !== t || tick - last > 100) M.delete(o);
+  return M.size;
+}
+function bxMayChase(b, t) {
+  if (!t || b._sapper || !bxUnder(t)) return true;                    // not an underground chase
+  if (b.lastAttacker === t && tick - (b.lastAttackT || -999) < 80 && Math.hypot(t.x - b.x, t.y - b.y, t.z - b.z) < 4) return true;   // you hit it down there: it fights back
+  let M = CHASE.get(t); if (!M) CHASE.set(t, M = new Map());
+  if (M.has(b)) { M.set(b, tick); return true; }                       // one of the chosen chasers
+  if (bxChasers(t) < UNDER.chasers) { M.set(b, tick); return true; }  // room for one more
+  return false;
+}
+const _choosePlanUnder = choosePlan;
+choosePlan = function (b, t, X) {
+  const p = _choosePlanUnder(b, t, X);
+  if ((p === 'seek' || p === 'tunnel') && t && !bxMayChase(b, t)) {
+    X.seek = null; X.dig = null; b._noChase = { t, until: tick + 200 };
+    if (b.ai) { b.ai.t = null; b.ai.retarget = 0; if (b.ai.x) b.ai.x.rt = 0; }
+    return 'fight';
+  }
+  return p;
+};
+const _pickTargetUnder = pickTarget;
+pickTarget = function (b) {
+  const r = _pickTargetUnder(b);
+  const N = b && b._noChase;
+  if (r && N && N.t === r && tick < N.until && !bxMayChase(b, r)) {   // pick someone else it can actually reach
+    let best = null, bd = 1e9;
+    for (const m of mobs) { if (m === r || m.dead || m.team === b.team || bxUnder(m)) continue; const d = Math.hypot(m.x - b.x, m.z - b.z); if (d < bd && d < 40) { bd = d; best = m; } }
+    return best;
+  }
+  return r;
+};
+
+const _startGameChase = startGame;
+startGame = function (...a) { CHASE.clear(); return _startGameChase(...a); };
+G.startGame = startGame;
+// last word, after everything else has had its say this tick: a bot that isn't one of the chosen chasers drops an
+// underground target and doesn't step toward it (other code can set targets mid-tick, e.g. group fights)
+const _botTickChaseGate = botTick;
+botTick = function (b) {
+  const r = _botTickChaseGate(b);
+  if (!b || b.dead || b.isPlayer || !b.ai) return r;
+  const t = b.ai.t;
+  if (t && !t.dead && !bxMayChase(b, t)) {
+    b.ai.t = null; b.ai.retarget = 0; if (b.ai.x) { b.ai.x.seek = null; b.ai.x.dig = null; b.ai.x.rt = 0; }
+    b.in = { f: 0, s: 0, jump: false }; b.sprinting = false;
+    b._noChase = { t, until: tick + 200 };
+  }
+  return r;
+};
+// ===== jp-perf: automatic performance governor (less lag on slower computers) =====
+// Watches the real frame rate. If it stays below ~45 fps it lowers quality one notch at a time until it's smooth:
+//   1 sun shadows off   2 view 150   3 resolution 85%   4 view 110   5 resolution 70%   6 view 80
+//   7 view 64 + resolution 60% + players drawn within 56   8 view 48 + resolution 50% + players within 40
+// It remembers the step it ended on, so the next game starts there instead of starting laggy.
+// When it has been smooth (55+ fps) for a while it gives quality back one notch at a time. It never goes above what your
+// own graphics setting allows. Big maps (Big Biome World and the huge maps) also stop drawing all the way to the
+// horizon by default (the fog hides the edge). Settings -> "Auto performance" turns the governor off.
+if (CFG.autoPerf === undefined) CFG.autoPerf = true; DEF.autoPerf = true;
+const GOV = { level: 0, ema: 16.7, last: 0, lastAdj: 0, good: 0, bad: 0,
+  steps: [{}, { shadows: false }, { shadows: false, view: 150 }, { shadows: false, view: 150, scale: 0.85 }, { shadows: false, view: 110, scale: 0.85 },
+    { shadows: false, view: 110, scale: 0.7 }, { shadows: false, view: 80, scale: 0.7 }, { shadows: false, view: 64, scale: 0.6, mobs: 56 },
+    { shadows: false, view: 48, scale: 0.5, mobs: 40 }] };
+const BIG_VIEW = 128;                                               // default draw distance on big maps
+try { GOV.level = clamp(+localStorage.getItem('bbGovLevel') || 0, 0, GOV.steps.length - 1); } catch (e) {}   // start where it ended last time
+function govSave() { try { localStorage.setItem('bbGovLevel', String(GOV.level)); } catch (e) {} }
+function govApply() {
+  const S = GOV.steps[GOV.level] || {};
+  // resolution
+  const want = S.scale || 1;
+  if (typeof applyScale === 'function' && CFG.gfx !== 'fast' && Math.abs((PERF.scale || 1) - want) > 0.01 && (CFG.gfx !== 'auto' || want < PERF.scale)) applyScale(want);
+  // shadows
+  if (typeof shdSetLevel === 'function' && CFG.shader) shdSetLevel(S.shadows === false ? 2 : 0);
+}
+function govView() {                                                // the view distance the governor allows right now
+  const S = GOV.steps[GOV.level] || {};
+  let v = S.view || 999;
+  if (WX > 128 || WZ > 128) v = Math.min(v, BIG_VIEW);
+  return v;
+}
+const _cullChunksGov = cullChunks;
+cullChunks = function (...a) {
+  if (!CFG.autoPerf && !(WX > 128 || WZ > 128)) return _cullChunksGov(...a);
+  const v = PERF.view; PERF.view = Math.min(v, CFG.autoPerf ? govView() : BIG_VIEW);
+  try { return _cullChunksGov(...a); } finally { PERF.view = v; }
+};
+const _updateModelsGov = updateModels;
+updateModels = function (alpha) {
+  _updateModelsGov(alpha);
+  const MV = CFG.autoPerf && (GOV.steps[GOV.level] || {}).mobs;
+  if (MV && camera) { const cx = camera.position.x, cz = camera.position.z; for (const m of mobs) if (m.parts && !m.dead && m !== player && m.parts.root.visible && (Math.abs(m.x - cx) > MV || Math.abs(m.z - cz) > MV)) m.parts.root.visible = false; }
+  const now = performance.now(), ft = now - (GOV.last || now); GOV.last = now;
+  if (!CFG.autoPerf || state !== 'play' || paused || ft <= 0 || ft > 250 || document.hidden) return;
+  GOV.ema = GOV.ema * 0.92 + ft * 0.08;
+  if (now - GOV.lastAdj < 1000) return;
+  if (GOV.ema > 22 && GOV.level < GOV.steps.length - 1) {           // under ~45 fps
+    if (++GOV.bad >= 25) { GOV.level++; GOV.bad = 0; GOV.good = 0; GOV.lastAdj = now; govApply(); govSave(); }
+  } else if (GOV.ema < 18 && GOV.level > 0) {                       // 55+ fps
+    GOV.bad = 0; if (++GOV.good >= 600) { GOV.level--; GOV.good = 0; GOV.lastAdj = now; govApply(); govSave(); }
+  } else { GOV.bad = Math.max(0, GOV.bad - 2); }
+};
+const _startGameGov = startGame;
+startGame = function (...a) { const r = _startGameGov(...a); GOV.ema = 16.7; GOV.bad = 0; GOV.good = 0; if (GOV.level) govApply(); return r; };
+G.startGame = startGame;
+// a tiny note in the FPS line when the governor has stepped in
+const _drawHUDGov = drawHUD;
+drawHUD = function (a) {
+  _drawHUDGov(a);
+  if (CFG.showFps && CFG.autoPerf && GOV.level && state === 'play') txt(`auto performance: step ${GOV.level}/${GOV.steps.length - 1}`, W / 2, 34, 13, 'rgba(160,232,160,0.85)', 'center');
+};
+(function () { for (const sec of MENU) { const i = sec.rows.findIndex(x => x[0] === 'gfx'); if (i >= 0) { sec.rows.splice(i + 1, 0, ['autoPerf', 'Auto performance (lowers shadows / view distance / resolution when the game lags)', 'tg']); return; } } })();
+buildMenu();
+// ===== jq-waterpace: water you can take back =====
+// 1) A freshly poured source waits 1.5 s before its first spread, the first ring waits another 1 s, the second 0.5 s,
+//    then it spreads at the normal pace (0.5 s per ring). So a quick pour-and-scoop (clutch, web wash, block a path)
+//    doesn't leave a big square behind. Falling water still falls straight away.
+// 2) Scooping a source takes every bit of flowing water that came from it away at once, instead of it draining ring by
+//    ring. (Water fed by another source just flows back in from that one.)
+const WPACE = { source: 30, ring1: 20, ring2: 10 };       // ticks a cell must exist before it spreads (20 ticks = 1 s)
+const WBORN = new Map();                                  // "x,y,z" -> tick it became water (poured or flowed)
+const _placeWaterPace = placeWater;
+placeWater = function (x, y, z) {
+  const r = _placeWaterPace(x, y, z);
+  if (r && getB(x, y, z) === B.WATER) WBORN.set(wkey(x, y, z), tick);
+  return r;
+};
+const _wSetPace = wSet;
+wSet = function (x, y, z, lvl) {
+  const k = wkey(x, y, z), was = getB(x, y, z) === B.WATER;
+  const r = _wSetPace(x, y, z, lvl);
+  if (lvl === null) WBORN.delete(k); else if (!was) WBORN.set(k, tick);
+  return r;
+};
+const _waterStepPace = waterStep;
+waterStep = function () {
+  const hold = [];
+  for (const k of WACT) {
+    const b = WBORN.get(k); if (b === undefined) continue;
+    const p = k.split(','); if (!isWater(+p[0], +p[1], +p[2])) continue;
+    const flowing = WLVL.has(k), lvl = flowing ? WLVL.get(k) : -1;          // -1 = a source
+    const need = lvl === -1 ? WPACE.source : lvl === 1 ? WPACE.ring1 : lvl === 2 ? WPACE.ring2 : 0;
+    if (tick - b < need) hold.push(k);
+  }
+  for (const k of hold) WACT.delete(k);
+  try { return _waterStepPace(); } finally { for (const k of hold) WACT.add(k); }
+};
+const _pickupWaterPace = pickupWater;
+pickupWater = function (x, y, z) {
+  const r = _pickupWaterPace(x, y, z);
+  if (!r) return r;
+  WBORN.delete(wkey(x, y, z));
+  // everything flowing that's connected to where the source was goes too
+  const seen = new Set(), q = [[x + 1, y, z], [x - 1, y, z], [x, y - 1, z], [x, y, z + 1], [x, y, z - 1], [x, y + 1, z]], gone = [];
+  while (q.length && gone.length < 3000) {
+    const c = q.pop(), k = wkey(c[0], c[1], c[2]);
+    if (seen.has(k)) continue; seen.add(k);
+    if (!WLVL.has(k) || !isWater(c[0], c[1], c[2])) continue;
+    gone.push(c);
+    for (const [a, b, d] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) q.push([c[0] + a, c[1] + b, c[2] + d]);
+  }
+  for (const c of gone) wSet(c[0], c[1], c[2], null);
+  return r;
+};
+const _startGamePace = startGame;
+startGame = function (...a) { WBORN.clear(); return _startGamePace(...a); };
+G.startGame = startGame;
+
 </script>
 </body></html>

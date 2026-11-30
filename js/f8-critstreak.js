@@ -1,5 +1,5 @@
 // ================= CRIT STREAKS + LESS TANKY BOTS =================
-// Land crits back-to-back and each one hits harder: 2nd crit +25%, 3rd +50% ... up to +150% (on top of the x1.5 crit).
+// Land crits back-to-back and each one hits harder: 2nd crit +25%, 3rd +50% ... up to +150% (on top of the x1.3 crit).
 // The streak resets if you take damage, land a non-crit hit, or go 3 s without a crit. (Just for you.)
 // Also: armour strength default lowered so fights don't drag (bots felt too tanky).
 if (!CFG._v6) { CFG.armorBoost = 110; CFG._v6 = 1; saveCfg(); }

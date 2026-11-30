@@ -21,12 +21,12 @@ Object.assign(T, { TGRASS: 31 });
 const PLANT_TILES = {}; // drawn into a second small atlas row via extra canvas tiles
 (function () {
   // reuse spare atlas slots 24..31 region where free: we only need 4 more tiles; pick indices not used by maps (21-30 used) -> extend atlas
-  const old = atlas, nc = document.createElement('canvas'); nc.width = old.width; nc.height = old.height * 2;
+  const old = atlas, nc = document.createElement('canvas'); nc.width = old.width; nc.height = old.height * 4;   // 8 x 16 tiles (was 8 x 8): room for lava's own tile (Mafia reuses 39-53)
   nc.getContext('2d').drawImage(old, 0, 0);
   atlas.width = nc.width; atlas.height = nc.height; actx.drawImage(nc, 0, 0);
 })();
 // atlas is now 8 x 8 tiles: update UV math by redefining ATL_R usage through new quad/cross functions
-const ATL_R2 = 8;
+const ATL_R2 = 16;
 function makeTile2(i, fn) { // like makeTile but for the taller atlas
   const c = cv(16), g = c.getContext('2d'), img = g.createImageData(16, 16);
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const p = fn(x, y), k = (y * 16 + x) * 4; img.data[k] = p[0]; img.data[k + 1] = p[1]; img.data[k + 2] = p[2]; img.data[k + 3] = p[3] == null ? 255 : p[3]; }
