@@ -485,7 +485,7 @@ function attack(a, t, reach) {
   let kb = 0;
   if (a.sprinting && (COMBAT18 || strong)) kb = 1;
   const crit = isCrit(a, strong);
-  if (crit) dmg *= 1.5;
+  if (crit) dmg *= 1.3; // was 1.5 (user: "a bit worse", 2026-11-28)
   dmg += ench;
   a.ticksSinceSwing = 0;
   const r = hurt(t, dmg, { att: a, kind: 'melee' });

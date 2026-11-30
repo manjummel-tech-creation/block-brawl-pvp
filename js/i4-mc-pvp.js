@@ -225,7 +225,7 @@ function pvpLoadout(p) {
   for (let i = 0; i < 8; i++) bag.push({ k: 'totem' });
   for (let i = 0; i < 7; i++) bag.push(S('heal'));
   bag.push(S('str'), S('str'), S('fire'), S('fire'), S('fire'));
-  bag.push({ k: 'wind', n: 16 }, { k: 'block', id: wool, n: 64 }, { k: 'block', id: B.WEB, n: 16 }, { k: 'lavaBucket' }, { k: 'shield' },
+  bag.push({ k: 'wind', n: 16 }, { k: 'block', id: wool, n: 64 }, { k: 'block', id: B.WEB, n: 16 }, { k: 'pearl', n: 16 }, { k: 'shield' },
     { k: 'bow', power: CFG.power }, ely || { k: 'pick', tier: 'netherite' });
   p.bag = bag.slice(0, 27); while (p.bag.length < 27) p.bag.push(null);
   offArr(p)[0] = { k: 'totem' };

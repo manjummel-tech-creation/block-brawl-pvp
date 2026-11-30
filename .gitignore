@@ -1,3 +1,5 @@
 extras/
 .claude/
 .DS_Store
+explore.html
+build-explore.sh

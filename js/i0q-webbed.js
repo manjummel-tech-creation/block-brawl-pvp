@@ -75,6 +75,6 @@ botTick = function (b) {
   // ---- drag out, away from the enemy ----
   if (W.t > W.out) {                                // keeps crawling out even while it eats or holds the shield up
     const ang = near ? Math.atan2(b.x - foe.x, b.z - foe.z) + (W.dir - 3.14) * 0.2 : W.dir;
-    b.inWeb = false; try { move(b, Math.sin(ang) * 0.05, 0, Math.cos(ang) * 0.05); } finally { b.inWeb = true; }
+    b.inWeb = false; try { move(b, Math.sin(ang) * 0.03, 0, Math.cos(ang) * 0.03)   /* was 0.05; slower since 2026-11-28 */; } finally { b.inWeb = true; }
   }
 };

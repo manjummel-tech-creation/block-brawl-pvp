@@ -44,6 +44,7 @@ botTick = function (b) {
   if (tick < (b._mBlockNext || 0)) return;
   for (const a of mobs) {
     if (a === b || a.dead || a.team === b.team || !a.held || a.held.k !== 'mace' || a.onGround || a.vy >= -0.05) continue;
+    if (typeof UNSEEN !== 'undefined' && UNSEEN.has(a)) continue;                  // jn-unseen: a diver it hasn't noticed
     const d = Math.hypot(a.x - b.x, a.z - b.z);
     if (d > 4.5 || a.y - b.y < 1.5 || maceHeight(a) < 2) continue;
     b._mBlockNext = tick + 50;                 // one roll per dive
