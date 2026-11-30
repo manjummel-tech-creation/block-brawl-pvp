@@ -1,6 +1,6 @@
 // ===== jm-lava: real lava everywhere, that looks like lava and flows (slower than water) =====
 // 1) Lava gets its own block number (70) and texture slot (64). It used to be block 34 / texture 39, which the Mafia files
-//    reuse for their chest, so in the Mafia builds (and Explore) poured lava turned into a glitchy half-chest block.
+//    reuse for their chest, so in the Mafia build poured lava turned into a glitchy half-chest block.
 // 2) A brighter molten texture: orange with yellow-hot veins and a few dark crust flecks.
 // 3) Lava flows like the water does (j0), but slower and shorter, like Minecraft: one ring every 1.5 s (water: 0.5 s),
 //    3 blocks out (water: 5), lower with each ring, falls over edges and spreads again, dries up ring by ring when the

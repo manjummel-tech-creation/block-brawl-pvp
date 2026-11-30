@@ -4,7 +4,7 @@
 //   7 view 64 + resolution 60% + players drawn within 56   8 view 48 + resolution 50% + players within 40
 // It remembers the step it ended on, so the next game starts there instead of starting laggy.
 // When it has been smooth (55+ fps) for a while it gives quality back one notch at a time. It never goes above what your
-// own graphics setting allows. Big maps (Big Biome World, the huge maps, Explore) also stop drawing all the way to the
+// own graphics setting allows. Big maps (Big Biome World and the huge maps) also stop drawing all the way to the
 // horizon by default (the fog hides the edge). Settings -> "Auto performance" turns the governor off.
 if (CFG.autoPerf === undefined) CFG.autoPerf = true; DEF.autoPerf = true;
 const GOV = { level: 0, ema: 16.7, last: 0, lastAdj: 0, good: 0, bad: 0,

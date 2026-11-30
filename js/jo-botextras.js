@@ -57,7 +57,7 @@ tickMining = function (e, hit) {
 };
 
 // ---- 4) not everyone dives into your tunnel ----
-// When you're underground, only a couple of bots come down after you (plus siege sappers, whose job that is). The rest
+// When you're underground, only a couple of bots come down after you (plus sapper units, whose job that is). The rest
 // stay where they are (guarding their post) or pick another target, so you aren't swarmed in a 1-wide tunnel.
 const UNDER = { chasers: 2 };
 function bxUnder(m) {                                                // underground = well below the real ground line (even if

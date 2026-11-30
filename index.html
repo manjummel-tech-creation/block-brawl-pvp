@@ -13267,7 +13267,7 @@ botTick = function (b) {
 // - Every kit you spawn with has a Lava Bucket (hotbar if there's room, otherwise the inventory bag).
 //   Pour it on people to set them on fire; scoop it back up with the empty bucket.
 // - Bots never pour or scoop lava (before, on lava maps they could scoop a lava pool and pour it on you).
-//   Exception: elite units flagged _lavaOK (Explore's Aces) may.
+//   Exception: special elite units flagged _lavaOK may.
 // Not in Mafia.
 const _startGameLavaKit = startGame;
 startGame = function (...a) {
@@ -13847,7 +13847,7 @@ respawn = function (m, ...rest) {
 const mine = b => b.team === player.team;
 function tcOrderOf(b) {
   if (mine(b)) return TEAMCMD.ord;
-  if (b._sg) return b._sg.ord;                                                                  // siege mode decides for itself
+  if (b._sg) return b._sg.ord;                                                                  // a mode with its own rules decides for itself
   if (!TEAMCMD.enemyAwake) return b._patrol ? 'patrol' : 'camp';
   const w = b._wave; if (!w) return 'attack';
   if (w.role === 'guard') return 'guard';
@@ -13880,7 +13880,7 @@ function tcAnchor(b, ord) {
 }
 function tcMayFight(b, m, ord) {
   if (!m || m.dead || m.team === b.team) return false;
-  if (b._sg && typeof siegeMayFight === 'function') { const v = siegeMayFight(b, m, ord); if (v !== undefined) return v; }   // siege stealth rules
+  if (b._sg && typeof siegeMayFight === 'function') { const v = siegeMayFight(b, m, ord); if (v !== undefined) return v; }   // mode-specific stealth rules
   const dB = Math.hypot(m.x - b.x, m.z - b.z);
   if (ord === 'attack') return true;
   if (dB < TCMD.near) return true;                                                            // always defend yourself
@@ -14324,7 +14324,7 @@ die = function (t, src) {
 };
 // ===== jm-lava: real lava everywhere, that looks like lava and flows (slower than water) =====
 // 1) Lava gets its own block number (70) and texture slot (64). It used to be block 34 / texture 39, which the Mafia files
-//    reuse for their chest, so in the Mafia builds (and Explore) poured lava turned into a glitchy half-chest block.
+//    reuse for their chest, so in the Mafia build poured lava turned into a glitchy half-chest block.
 // 2) A brighter molten texture: orange with yellow-hot veins and a few dark crust flecks.
 // 3) Lava flows like the water does (j0), but slower and shorter, like Minecraft: one ring every 1.5 s (water: 0.5 s),
 //    3 blocks out (water: 5), lower with each ring, falls over edges and spreads again, dries up ring by ring when the
@@ -14490,7 +14490,7 @@ wSet = function (x, y, z, lvl) {
 };
 // ===== jn-unseen: mace divers nobody is looking at stay unseen =====
 // Bots used to see every mace diver coming and side-step / shield / run. Now a bot only reacts to a diver it could
-// actually notice. A bot that is busy fighting someone else (or a siege guard that isn't on alert) notices a diver
+// actually notice. A bot that is busy fighting someone else (or a guard on watch that isn't on alert) notices a diver
 // only if:
 //   - the diver is in front of where it's looking (within ~50 degrees of its view, so not straight above it),
 //   - or the diver is right beside it at head height (a dive from straight above stays unseen),
@@ -14581,7 +14581,7 @@ tickMining = function (e, hit) {
 };
 
 // ---- 4) not everyone dives into your tunnel ----
-// When you're underground, only a couple of bots come down after you (plus siege sappers, whose job that is). The rest
+// When you're underground, only a couple of bots come down after you (plus sapper units, whose job that is). The rest
 // stay where they are (guarding their post) or pick another target, so you aren't swarmed in a 1-wide tunnel.
 const UNDER = { chasers: 2 };
 function bxUnder(m) {                                                // underground = well below the real ground line (even if
@@ -14650,7 +14650,7 @@ botTick = function (b) {
 //   7 view 64 + resolution 60% + players drawn within 56   8 view 48 + resolution 50% + players within 40
 // It remembers the step it ended on, so the next game starts there instead of starting laggy.
 // When it has been smooth (55+ fps) for a while it gives quality back one notch at a time. It never goes above what your
-// own graphics setting allows. Big maps (Big Biome World, the huge maps, Explore) also stop drawing all the way to the
+// own graphics setting allows. Big maps (Big Biome World and the huge maps) also stop drawing all the way to the
 // horizon by default (the fog hides the edge). Settings -> "Auto performance" turns the governor off.
 if (CFG.autoPerf === undefined) CFG.autoPerf = true; DEF.autoPerf = true;
 const GOV = { level: 0, ema: 16.7, last: 0, lastAdj: 0, good: 0, bad: 0,

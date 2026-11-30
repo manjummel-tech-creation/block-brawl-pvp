@@ -2,7 +2,7 @@
 // - Every kit you spawn with has a Lava Bucket (hotbar if there's room, otherwise the inventory bag).
 //   Pour it on people to set them on fire; scoop it back up with the empty bucket.
 // - Bots never pour or scoop lava (before, on lava maps they could scoop a lava pool and pour it on you).
-//   Exception: elite units flagged _lavaOK (Explore's Aces) may.
+//   Exception: special elite units flagged _lavaOK may.
 // Not in Mafia.
 const _startGameLavaKit = startGame;
 startGame = function (...a) {

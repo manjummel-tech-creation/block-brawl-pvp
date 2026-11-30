@@ -129,7 +129,7 @@ respawn = function (m, ...rest) {
 const mine = b => b.team === player.team;
 function tcOrderOf(b) {
   if (mine(b)) return TEAMCMD.ord;
-  if (b._sg) return b._sg.ord;                                                                  // siege mode decides for itself
+  if (b._sg) return b._sg.ord;                                                                  // a mode with its own rules decides for itself
   if (!TEAMCMD.enemyAwake) return b._patrol ? 'patrol' : 'camp';
   const w = b._wave; if (!w) return 'attack';
   if (w.role === 'guard') return 'guard';
@@ -162,7 +162,7 @@ function tcAnchor(b, ord) {
 }
 function tcMayFight(b, m, ord) {
   if (!m || m.dead || m.team === b.team) return false;
-  if (b._sg && typeof siegeMayFight === 'function') { const v = siegeMayFight(b, m, ord); if (v !== undefined) return v; }   // siege stealth rules
+  if (b._sg && typeof siegeMayFight === 'function') { const v = siegeMayFight(b, m, ord); if (v !== undefined) return v; }   // mode-specific stealth rules
   const dB = Math.hypot(m.x - b.x, m.z - b.z);
   if (ord === 'attack') return true;
   if (dB < TCMD.near) return true;                                                            // always defend yourself

@@ -1,6 +1,6 @@
 // ===== jn-unseen: mace divers nobody is looking at stay unseen =====
 // Bots used to see every mace diver coming and side-step / shield / run. Now a bot only reacts to a diver it could
-// actually notice. A bot that is busy fighting someone else (or a siege guard that isn't on alert) notices a diver
+// actually notice. A bot that is busy fighting someone else (or a guard on watch that isn't on alert) notices a diver
 // only if:
 //   - the diver is in front of where it's looking (within ~50 degrees of its view, so not straight above it),
 //   - or the diver is right beside it at head height (a dive from straight above stays unseen),
