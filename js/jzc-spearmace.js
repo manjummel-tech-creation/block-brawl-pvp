@@ -45,7 +45,7 @@ drawHUD = function (a) {
 };
 
 // ---------- the SPEAR item ----------
-// Anyone with a mace also gets a spear. Right-click the spear to lunge (same as the R key), then swap to the mace and hit.
+// Every human fighter gets a spear. Right-click the spear to lunge (same as the R key), then swap to the mace and hit.
 // Left-click with the spear is a normal jab.
 ICON.spear = pxArt(px => {
   for (let i = 0; i < 9; i++) { px(2 + i, 13 - i, '#7a5a30'); px(3 + i, 13 - i, '#5e4422'); }   // wooden shaft
@@ -64,7 +64,7 @@ playerControl = function (p) {
 function giveSpear(m) {
   if (!m || !m.inv) return;
   const has = k => m.inv.some(i => i && i.k === k) || (m.bag && m.bag.some(i => i && i.k === k));
-  if (!has('mace') || has('spear')) return;
+  if (has('spear')) return;                                   // everyone gets a spear (the lunge works with any kit; the smash needs a mace)
   if (!m.bag) m.bag = new Array(27).fill(null);
   let i = m.inv.findIndex(s => !s);
   if (i < 0) {                       // hotbar full: move the smallest block stack (or the last item) into the backpack
