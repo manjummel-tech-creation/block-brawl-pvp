@@ -33,7 +33,8 @@ playerControl = function (p) {
       if (m === p || m.dead || p.dashHit.has(m) || (m.team === p.team && !CFG.friendlyFire)) continue;
       if (Math.hypot(m.x - p.x, m.z - p.z) < 1.25 && Math.abs(m.y - p.y) < 1.6) {
         p.dashHit.add(m);
-        if (hurt(m, 8, { att: p, kind: 'melee' })) {
+        if (typeof spearFall === 'function' && spearFall(p) > 0) { attack(p, m, Math.hypot(m.x - p.x, m.z - p.z)); }   // holding the mace mid-lunge: spear-mace smash
+        else if (hurt(m, 8, { att: p, kind: 'melee' })) {
           const s = 1 - m.kbRes; m.vx += p.vx * 0.9 * s; m.vz += p.vz * 0.9 * s; m.vy = Math.max(m.vy, 0.35 * s); m.onGround = false;
           sfx('lunge', m.x, m.y, m.z); hitMarker = 6; showTarget(m);
           burst(m.x, m.y + 1, m.z, 14, ['#ffffff', '#c8d8ff'], 2.5, 0.4, 0.07, 3);

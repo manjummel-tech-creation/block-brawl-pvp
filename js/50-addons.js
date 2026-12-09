@@ -226,9 +226,8 @@ function useBucket(e) {
     const d = e.look(), h = rayBlocks(e.x, e.y + e.eyeH, e.z, d[0], d[1], d[2], 4.5);
     if (h && isSolid(h.id) && placeWater(h.x + h.face[0], h.y + h.face[1], h.z + h.face[2])) { it.full = false; swing(e); setHeldVisual(e); return true; }
   } else {
-    const w = rayAny(e, 4.5, (id, x, y, z) => (id === B.WATER && !flowCells.has(x + ',' + y + ',' + z)) || (id === B.LAVA && isLavaSource(x, y, z)));
-    if (w && getB(w.x, w.y, w.z) === B.LAVA) { if (pickupLava(w.x, w.y, w.z)) { it.k = 'lavaBucket'; delete it.full; swing(e); setHeldVisual(e); return true; } }
-    else if (w && pickupWater(w.x, w.y, w.z)) { it.full = true; swing(e); setHeldVisual(e); return true; }
+    const w = rayAny(e, 4.5, (id, x, y, z) => id === B.WATER && !flowCells.has(x + ',' + y + ',' + z));   // water only: there are no lava buckets
+    if (w && pickupWater(w.x, w.y, w.z)) { it.full = true; swing(e); setHeldVisual(e); return true; }
   }
   return false;
 }
@@ -266,7 +265,7 @@ drawHUD = function (alpha) {
   const needLock = !locked && !freeLook && !paused && !game.over && !(player.dead && game.win === 'last') && !G.noLockCheck;
   hint.textContent = 'Click to play — the mouse stays captured until you press Esc';
   hint.classList.toggle('hidden', !needLock);
-  if (!showDebug) $('#dbg').textContent += `\nCrits: ${CFG.crits ? 'ON  (jump crits = x1.5)' : 'OFF'}`;
+  if (!showDebug) $('#dbg').textContent += `\nCrits: ${CFG.crits ? 'ON  (jump crits = x1.3)' : 'OFF'}`;
   const now = performance.now();
   if (now - critPopT < 700) txt('CRITICAL HIT!', W / 2, H / 2 - 34, 30, '#ffdd55', 'center');
   if (now - kbPopT < 450) txt('KNOCKBACK!', W / 2, H / 2 + 62, 22, '#9fe0ff', 'center');
@@ -290,7 +289,6 @@ startGame = function () {
     if (k >= 0) player.inv[k] = { k: 'bucket', full: true };
     else { if (!player.bag) player.bag = new Array(27).fill(null); const b = player.bag.findIndex(s => !s); if (b >= 0) player.bag[b] = { k: 'bucket', full: true }; }
   } else player.inv.forEach(s => { if (s && s.k === 'bucket') s.full = true; });
-  if (CFG.bucket) addTo(player, { k: 'lavaBucket' });
   player.kitProto = JSON.parse(JSON.stringify({ inv: player.inv, arrows: player.arrows }));
   // bots
   const bots = mobs.filter(m => !m.isPlayer);
@@ -313,7 +311,7 @@ startGame = function () {
     if (CFG.botBuild && T2.build) addTo(m, { k: 'block', id: m.team === 'red' ? B.WOOL_R : m.team === 'blue' ? B.WOOL_B : B.COBBLE, n: 64 });
     if (CFG.botBuild && (T2.dig || T2.build)) addTo(m, { k: 'pick', tier: 'iron' });
     if (T2.webs && CFG.botWebs > 0) addTo(m, { k: 'block', id: B.WEB, n: CFG.botWebs });
-    if (CFG.botBuild) { addTo(m, { k: 'bucket', full: true }); addTo(m, { k: 'lavaBucket' }); }
+    if (CFG.botBuild) addTo(m, { k: 'bucket', full: true });
     m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
     m.ai.thr = newThreshold(m);
     m.ai.x = { plan: 'fight', planT: 0, webCD: 60 + ((Math.random() * 60) | 0), wallCD: 0, rt: 0, lastHits: 0 };
@@ -625,10 +623,10 @@ botTick = function (b) {
   row(0, 'moveSpeed', ['weight', 'Knockback taken (lower = heavier players)', 'rng', [30, 150, 5, '%']]);
   row(0, 'weight', ['chargedKb', 'Extra knockback: fully charged hit on the ground', 'rng', [0, 200, 10, '%']]);
   row(0, 'chargedKb', ['armorBoost', 'Armour strength (higher = die slower)', 'rng', [100, 250, 10, '%']]);
-  row(1, 'webs', ['bucket', 'Buckets: water + lava (water refills only from a source)', 'tg']);
+  row(1, 'webs', ['bucket', 'Water bucket (refills only from a water source)', 'tg']);
   row(2, 'botItems', ['botGapples', 'Bot golden apples', 'rng', [0, 16, 1]]);
   row(2, 'botGapples', ['botWebs', 'Bot cobwebs', 'rng', [0, 16, 1]]);
-  row(2, 'botWebs', ['botBuild', 'Bots build, bridge, dig, tunnel & use water + lava', 'tg']);
+  row(2, 'botWebs', ['botBuild', 'Bots build, bridge, dig, tunnel & use water', 'tg']);
   const b = MENU[0].rows.find(x => x[0] === 'bots'); b[1] = 'Number of bots';
   const s = MENU[0].rows.find(x => x[0] === 'skill'); s[1] = 'Bot skill (used by "Slider %" difficulty)';
   const st = document.createElement('style');

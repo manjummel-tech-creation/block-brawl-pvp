@@ -16,7 +16,7 @@ tickMining = function (e, hit) {
 const _botTickWebbed = botTick;
 botTick = function (b) {
   if (b.dead || !b.ai || !b.inWeb || !game || game.mafia || game.countdown > 0) { if (b._wb) { b._wb = null; b._webFreeT = tick; } return _botTickWebbed(b); }
-    const sk = b.skill || 0.5, W = b._wb || (b._wb = { t: 0, react: 5 + ((Math.random() * 6) | 0), out: 16 + ((Math.random() * 14) | 0), eat: 0, dir: Math.random() * 6.283, born: tick });
+    const sk = b.skill || 0.5, W = b._wb || (b._wb = { t: 0, react: 0, out: 16 + ((Math.random() * 14) | 0), eat: 0, dir: Math.random() * 6.283, born: tick });
   W.t++;
   if (tick - W.born > 300) {                                            // last-resort failsafe: nobody stays webbed for 15 s, whatever else is going on
     const bx = b.box(); for (let y = Math.floor(b.y + 0.01); y <= Math.floor(b.y + 0.01) + 1; y++) for (let x = Math.floor(bx[0]); x <= Math.floor(bx[3] - 0.001); x++) for (let z = Math.floor(bx[2]); z <= Math.floor(bx[5] - 0.001); z++) if (getB(x, y, z) === B.WEB) setB(x, y, z, 0);
@@ -75,6 +75,6 @@ botTick = function (b) {
   // ---- drag out, away from the enemy ----
   if (W.t > W.out) {                                // keeps crawling out even while it eats or holds the shield up
     const ang = near ? Math.atan2(b.x - foe.x, b.z - foe.z) + (W.dir - 3.14) * 0.2 : W.dir;
-    b.inWeb = false; try { move(b, Math.sin(ang) * 0.05, 0, Math.cos(ang) * 0.05); } finally { b.inWeb = true; }
+    b.inWeb = false; try { move(b, Math.sin(ang) * 0.03, 0, Math.cos(ang) * 0.03)   /* was 0.05; slower since 2026-11-28 */; } finally { b.inWeb = true; }
   }
 };

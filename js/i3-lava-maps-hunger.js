@@ -962,6 +962,7 @@ function giveDrop(m, it) {
   if (it.k === '_arrows') { m.arrows = (m.arrows || 0) + it.n; return true; }
   if (it.k === '_pots') { m.pots = (m.pots || 0) + it.n; return true; }
   if (it.k === '_str') { m.strPots = (m.strPots || 0) + it.n; return true; }
+  if ((it.k === '_totem' || it.k === 'totem') && m.itemTotems && !m.isPlayer) { m.totemSpare = (m.totemSpare || 0) + (it.n || 1); return true; }
   if (it.k === '_totem' && m.itemTotems) { for (let i = 0; i < it.n; i++) giveLoot(m, { k: 'totem' }); return true; }
   if (it.k === '_totem') { m.totems = (m.totems || 0) + it.n; if (typeof drawTag === 'function') drawTag(m); return true; }
   if (it.n !== undefined) { const s = m.inv.find(o => o && o.k === it.k && (it.k !== 'block' || o.id === it.id) && o.n !== undefined); if (s) { s.n += it.n; return true; } }
@@ -984,6 +985,7 @@ die = function (t, src) {
   if (t.pots > 0) spawnDrop({ k: '_pots', n: t.pots }, x, y, z);
   if (t.strPots > 0) spawnDrop({ k: '_str', n: t.strPots }, x, y, z);
   if (t.totems > 0 && !t.itemTotems) spawnDrop({ k: '_totem', n: t.totems }, x, y, z);
+  if (t.totemSpare > 0) { spawnDrop({ k: '_totem', n: t.totemSpare }, x, y, z); t.totemSpare = 0; }
 };
 const _gameTickDrops = gameTick;
 gameTick = function () {

@@ -1,5 +1,4 @@
 
-
 // ================= MC INVENTORY: vertical layout, hover tooltips, saved PvP setup, more loot =================
 // - The inventory is a compact, vertical MC-style box: armour (with durability) + you + offhand on top, then the
 //   27-slot backpack, then the hotbar.
@@ -95,7 +94,7 @@ const _closeInvTip = closeInv;
 closeInv = function () { mcTip.style.display = 'none'; const was = INV.open; _closeInvTip(); if (was) savePvpLayout(); };
 
 // ---------- the bigger PvP kit ----------
-KIT_MODES.pvp.d = 'Netherite + Prot IV, Sharpness V sword & axe, mace, 128 golden apples, 128 wind charges, 64 firework rockets + elytra, pearls, a totem in your offhand and 8 more, splash Healing / Strength / Fire Resistance potions, webs and buckets. Your layout is saved.';
+KIT_MODES.pvp.d = 'Netherite + Prot IV, Sharpness V sword & axe, mace, 128 golden apples, 128 wind charges, 64 firework rockets + elytra, pearls, a totem in your offhand and 8 more, splash Healing / Strength / Fire Resistance potions, webs and a water bucket. Your layout is saved.';
 pvpLoadout = function (p) {
   const S = t => ({ k: 'splash', tier: t }), wool = p.team === 'red' ? B.WOOL_R : p.team === 'blue' ? B.WOOL_B : B.COBBLE;
   p.inv = [{ k: 'sword', tier: 'netherite', sharp: 5 }, { k: 'axe', tier: 'netherite', sharp: 5 }, { k: 'mace' }, { k: 'gapple', n: 64 }, { k: 'pearl', n: 16 },
@@ -105,7 +104,7 @@ pvpLoadout = function (p) {
   for (let i = 0; i < 6; i++) bag.push(S('heal'));
   bag.push(S('str'), S('str'), S('fire'), S('fire'));
   bag.push({ k: 'rocket', n: 64 }, { k: 'elytra' }, { k: 'gapple', n: 64 }, { k: 'wind', n: 64 }, { k: 'block', id: wool, n: 64 }, { k: 'block', id: B.WEB, n: 16 },
-    { k: 'lavaBucket' }, { k: 'shield' }, { k: 'bow', power: CFG.power });
+    { k: 'pearl', n: 16 }, { k: 'shield' }, { k: 'bow', power: CFG.power });
   p.bag = bag.slice(0, 27); while (p.bag.length < 27) p.bag.push(null);
   offArr(p)[0] = { k: 'totem' };
   p.arrows = 64; p.pots = 0; p.strPots = 0; p.firePots = 0;
