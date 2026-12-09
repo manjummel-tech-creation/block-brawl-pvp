@@ -1,20 +1,18 @@
 // ================= SPEAR-MACE SWAP =================
 // Lunge with the dash/spear key (R), then swap to your mace and hit while the lunge is still carrying you:
-// your lunge speed counts like a fall, so the hit is a mace SMASH (up to ~7 blocks' worth) even on flat ground.
+// the lunge counts like a ~5.5 block fall, so the hit is a mace SMASH even on flat ground.
 // The swap window is the lunge itself plus 0.4 s after it. Run straight into someone mid-lunge while already
 // holding the mace and that impact smashes too. One spear-smash per lunge.
-const SPEAR_SWAP_TICKS = 8, SPEAR_FALL_PER_SPEED = 6.5, SPEAR_FALL_MAX = 7;
+const SPEAR_SWAP_TICKS = 8, SPEAR_FALL = 5.5;
 const _startDashSpear = startDash;
 startDash = function (p) {
   const cd0 = p.dashCD;
   _startDashSpear(p);
   if (p.dashCD !== cd0) { p._spearUntil = tick + 9 + SPEAR_SWAP_TICKS; p._spearUsed = false; }   // a lunge really started
 };
-function spearFall(a) {
+function spearFall(a) {   // a spear-smash always counts like a ~5.5 block fall (the lunge slows down too fast on the ground to go by speed)
   if (!a || a._spearUsed || !(a._spearUntil >= tick) || !a.held || a.held.k !== 'mace') return 0;
-  const sp = Math.hypot(a.vx, a.vz);
-  if (sp < 0.3) return 0;
-  return Math.min(SPEAR_FALL_MAX, sp * SPEAR_FALL_PER_SPEED);
+  return SPEAR_FALL;
 }
 const _attackSpear = attack;
 attack = function (a, t, reach) {
@@ -45,3 +43,44 @@ drawHUD = function (a) {
   else if (player._spearUntil >= tick && !player._spearUsed && (!player.held || player.held.k !== 'mace') && player.inv.some(i => i && i.k === 'mace'))
     txt('swap to the MACE and hit!', W / 2, H / 2 + 110, 16, '#9fc0ff', 'center');
 };
+
+// ---------- the SPEAR item ----------
+// Anyone with a mace also gets a spear. Right-click the spear to lunge (same as the R key), then swap to the mace and hit.
+// Left-click with the spear is a normal jab.
+ICON.spear = pxArt(px => {
+  for (let i = 0; i < 9; i++) { px(2 + i, 13 - i, '#7a5a30'); px(3 + i, 13 - i, '#5e4422'); }   // wooden shaft
+  px(11, 4, '#c8ccd4'); px(12, 3, '#e8ecf2'); px(13, 2, '#ffffff'); px(12, 4, '#9aa0aa'); px(11, 3, '#e8ecf2'); px(13, 3, '#c8ccd4'); px(12, 2, '#c8ccd4');   // iron head
+  px(10, 6, '#3a3a3a'); px(11, 5, '#3a3a3a');   // binding
+});
+const _itemIconSpear = itemIcon; itemIcon = function (it) { if (it && it.k === 'spear') return ICON.spear; return _itemIconSpear(it); };
+const _itemNameSpear = itemName; itemName = function (it) { if (it && it.k === 'spear') return 'Spear (right-click: lunge forward · then swap to the MACE and hit for a smash)'; return _itemNameSpear(it); };
+const _weaponStatsSpear = weaponStats;
+weaponStats = function (e) { if (e && e.held && e.held.k === 'spear') return { dmg: 5, speed: 1.2, sharp: 0 }; return _weaponStatsSpear(e); };
+const _playerControlSpear = playerControl;
+playerControl = function (p) {
+  if (p.held && p.held.k === 'spear' && (usePress || held('use')) && !p.dead) { usePress = false; startDash(p); }
+  return _playerControlSpear(p);
+};
+function giveSpear(m) {
+  if (!m || !m.inv) return;
+  const has = k => m.inv.some(i => i && i.k === k) || (m.bag && m.bag.some(i => i && i.k === k));
+  if (!has('mace') || has('spear')) return;
+  if (!m.bag) m.bag = new Array(27).fill(null);
+  let i = m.inv.findIndex(s => !s);
+  if (i < 0) {                       // hotbar full: move the smallest block stack (or the last item) into the backpack
+    const blocks = m.inv.map((s, k) => [s, k]).filter(([s]) => s && s.k === 'block');
+    i = blocks.length ? blocks.sort((a, b) => (a[0].n || 0) - (b[0].n || 0))[0][1] : m.inv.length - 1;
+    const j = m.bag.findIndex(s => !s); if (j >= 0) m.bag[j] = m.inv[i];
+  }
+  m.inv[i] = { k: 'spear' };
+  m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
+  if (m === player && typeof loadLayout === 'function') { const L = loadLayout(); if (L && L.includes('spear')) applyLayout(m); }
+  setHeldVisual(m);
+}
+const _startGameSpear = startGame;
+startGame = function () {
+  _startGameSpear();
+  if (!game || game.client) return;
+  for (const m of mobs) if (m.isPlayer) giveSpear(m);
+};
+G.startGame = startGame;
