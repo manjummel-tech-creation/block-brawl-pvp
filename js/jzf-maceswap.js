@@ -1,0 +1,67 @@
+// ================= MACE ATTRIBUTE SWAP =================
+// The mace has a real cooldown now (1.5 s between mace hits). Attribute swap skips it: land a hit with another weapon
+// (sword/axe/...), then swap to the mace within ~0.8 s and hit - that mace hit ignores the cooldown. One swap per
+// other-weapon hit. Without the swap, a mace hit inside the cooldown does nothing. A spear-mace smash also skips it.
+if (CFG.maceSwap === undefined) CFG.maceSwap = true; DEF.maceSwap = true;
+const MACE_CD = 30, MACE_AS_WINDOW = 16;
+let macePopT = -1e9, maceBlockT = -1e9;
+const _attackMaceSwap = attack;
+attack = function (a, t, reach) {
+  if (!CFG.maceSwap || !a || !a.held) return _attackMaceSwap(a, t, reach);
+  const k = a.held.k;
+  if (k !== 'mace') {
+    const r = _attackMaceSwap(a, t, reach);
+    if (r) { a._asHitT = tick; a._asUsed = false; }
+    return r;
+  }
+  const cdLeft = (a._maceHitT || -999) + MACE_CD - tick;
+  if (cdLeft > 0) {
+    const swapped = !a._asUsed && tick - (a._asHitT || -999) <= MACE_AS_WINDOW;
+    const spear = a._spearUntil >= tick && !a._spearUsed;
+    if (!swapped && !spear) {
+      if (a === player) maceBlockT = performance.now();
+      return false;                                           // still on cooldown
+    }
+    if (swapped) { a._asUsed = true; if (a === player) { macePopT = performance.now(); sfx('ding', a.x, a.y, a.z, 0.5); } }
+  }
+  a._maceHitT = tick;
+  return _attackMaceSwap(a, t, reach);
+};
+const _drawHUDMaceSwap = drawHUD;
+drawHUD = function (a) {
+  _drawHUDMaceSwap(a);
+  const p = player; if (state !== 'play' || !p || p.dead || !CFG.maceSwap) return;
+  const now = performance.now();
+  if (now - macePopT < 700) txt('ATTRIBUTE SWAP!', W / 2, H / 2 + 156, 22, '#ffb347', 'center');
+  else if (p.held && p.held.k === 'mace') {
+    const left = (p._maceHitT || -999) + MACE_CD - tick;
+    if (left > 0) {
+      const f = 1 - left / MACE_CD, bw = 60, x = W / 2 - bw / 2, y = H / 2 + 24;
+      hctx.fillStyle = 'rgba(0,0,0,.5)'; hctx.fillRect(x, y, bw, 5);
+      hctx.fillStyle = now - maceBlockT < 400 ? '#ff6a5a' : '#ffb347'; hctx.fillRect(x, y, bw * f, 5);
+    }
+  }
+};
+const _startGameMaceSwap = startGame;
+startGame = function () { _startGameMaceSwap(); for (const m of mobs) { m._maceHitT = -999; m._asHitT = -999; m._asUsed = false; } };
+G.startGame = startGame;
+(function () {
+  for (const sec of MENU) { const i = sec.rows.findIndex(x => x[0] === 'lungeGlitch'); if (i >= 0) { sec.rows.splice(i + 1, 0, ['maceSwap', 'Mace cooldown + attribute swap (hit, swap to mace, hit = no cooldown)', 'tg']); break; } }
+})();
+buildMenu();
+
+// ---------- spear-mace smash: smoother ----------
+// The smash used to chop your speed to 60%, pop you up ~0.1 and shake the camera randomly each frame, which read as jitter mid-lunge.
+// Now a spear-smash keeps ~85% of your lunge speed, doesn't hop you, and the camera slam is much softer (and has almost no random shake).
+const _attackSpearSmooth = attack;
+attack = function (a, t, reach) {
+  if (!a || a._spearUsed || !(a._spearUntil >= tick)) return _attackSpearSmooth(a, t, reach);
+  const vx0 = a.vx, vy0 = a.vy, vz0 = a.vz, g0 = a.onGround;
+  const r = _attackSpearSmooth(a, t, reach);
+  if (r && a._spearUsed) {
+    a.vx = vx0 * 0.85; a.vz = vz0 * 0.85;
+    if (g0) { a.vy = Math.min(vy0, 0); a.onGround = true; }
+    if (a === player && typeof smashCam !== 'undefined') smashCam.k *= 0.3;
+  }
+  return r;
+};
