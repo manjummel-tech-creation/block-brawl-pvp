@@ -1,9 +1,9 @@
 // ================= MACE ATTRIBUTE SWAP =================
 // The mace has a real cooldown now (1.5 s between mace hits). Attribute swap skips it: land a hit with another weapon
-// (sword/axe/...), then swap to the mace within ~0.8 s and hit - that mace hit ignores the cooldown. One swap per
+// (sword/axe/...), then swap to the mace within ~1 s and hit - that mace hit ignores the cooldown. One swap per
 // other-weapon hit. Without the swap, a mace hit inside the cooldown does nothing. A spear-mace smash also skips it.
 if (CFG.maceSwap === undefined) CFG.maceSwap = true; DEF.maceSwap = true;
-const MACE_CD = 30, MACE_AS_WINDOW = 16;
+const MACE_CD = 30, MACE_AS_WINDOW = 20;
 let macePopT = -1e9, maceBlockT = -1e9;
 const _attackMaceSwap = attack;
 attack = function (a, t, reach) {
@@ -68,8 +68,8 @@ attack = function (a, t, reach) {
 
 // ---------- spear-mace: possible for a human ----------
 // Tested: the old timing needed the click within 0.15 s (3 ticks) of the swap and the swap inside the lunge + 0.1 s, which no one hits
-// (key press to click is ~0.25 s). Now: swap any time up to 0.35 s after the lunge ends, and hit within 0.5 s of the swap.
-const SPEAR_HIT_WIN = 10, SPEAR_SWAP_EXTRA = 5;
+// (key press to click is ~0.25 s). Now: swap any time up to 0.35 s after the lunge ends, and hit within 0.6 s of the swap.
+const SPEAR_HIT_WIN = 12, SPEAR_SWAP_EXTRA = 5;
 const _startDashSpearWin = startDash;
 startDash = function (p) {
   const cd0 = p.dashCD, u0 = p._spearUntil;
@@ -81,3 +81,20 @@ spearFall = function (a) {
   if (a.isPlayer && !(a._maceSwapT >= a._spearStartT && tick - a._maceSwapT <= SPEAR_HIT_WIN)) return 0;
   return SPEAR_FALL;
 };
+
+// ---------- spear: bigger tip, and the spear-mace smash reaches further ----------
+const SPEAR_SMASH_REACH = 1.4;                 // extra blocks of reach on a spear-mace swap hit (3.0 -> 4.4)
+const _pickEntitySpear = pickEntity;
+pickEntity = function (e, reach, dir) {
+  if (e && e.isPlayer && reach >= 2.9 && reach <= 3.1 && spearFall(e) > 0) reach += SPEAR_SMASH_REACH;
+  return _pickEntitySpear(e, reach, dir);
+};
+ICON.spear = pxArt(px => {
+  for (let i = 0; i < 10; i++) { px(1 + i, 14 - i, '#7a5a30'); px(2 + i, 14 - i, '#5e4422'); }   // wooden shaft
+  px(9, 6, '#3a3a3a'); px(10, 6, '#3a3a3a'); px(10, 5, '#3a3a3a'); px(9, 5, '#3a3a3a');         // binding
+  const L = '#e8ecf2', M = '#c8ccd4', D = '#9aa0aa';                                              // big leaf-shaped iron head
+  for (let i = 0; i < 6; i++) { px(10 + i, 4 - i, '#ffffff'); }                                   // bright spine to the tip
+  for (let i = 0; i < 5; i++) { px(10 + i, 3 - i, L); px(11 + i, 4 - i, M); }                     // upper / lower blade edges
+  for (let i = 0; i < 4; i++) { px(9 + i, 3 - i, M); px(11 + i, 5 - i, D); }                      // outer fringe
+  px(10, 1, L); px(13, 4, D); px(12, 6, D);
+});
