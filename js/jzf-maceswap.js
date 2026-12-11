@@ -1,9 +1,9 @@
 // ================= MACE ATTRIBUTE SWAP =================
-// The mace has a real cooldown now (1.5 s between mace hits). Attribute swap skips it: land a hit with another weapon
+// The mace has a real cooldown now (4.5 s between mace hits). Attribute swap skips it: land a hit with another weapon
 // (sword/axe/...), then swap to the mace within ~1 s and hit - that mace hit ignores the cooldown. One swap per
 // other-weapon hit. Without the swap, a mace hit inside the cooldown does nothing. A spear-mace smash also skips it.
 if (CFG.maceSwap === undefined) CFG.maceSwap = true; DEF.maceSwap = true;
-const MACE_CD = 30, MACE_AS_WINDOW = 20;
+const MACE_CD = 90, MACE_AS_WINDOW = 20;
 let macePopT = -1e9, maceBlockT = -1e9;
 const _attackMaceSwap = attack;
 attack = function (a, t, reach) {
