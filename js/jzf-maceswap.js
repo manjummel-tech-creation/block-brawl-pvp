@@ -65,3 +65,19 @@ attack = function (a, t, reach) {
   }
   return r;
 };
+
+// ---------- spear-mace: possible for a human ----------
+// Tested: the old timing needed the click within 0.15 s (3 ticks) of the swap and the swap inside the lunge + 0.1 s, which no one hits
+// (key press to click is ~0.25 s). Now: swap any time up to 0.35 s after the lunge ends, and hit within 0.5 s of the swap.
+const SPEAR_HIT_WIN = 10, SPEAR_SWAP_EXTRA = 5;
+const _startDashSpearWin = startDash;
+startDash = function (p) {
+  const cd0 = p.dashCD, u0 = p._spearUntil;
+  _startDashSpearWin(p);
+  if (p.dashCD !== cd0 && p._spearUntil !== u0) p._spearUntil += SPEAR_SWAP_EXTRA;
+};
+spearFall = function (a) {
+  if (!a || a._spearUsed || !(a._spearUntil >= tick) || !a.held || a.held.k !== 'mace') return 0;
+  if (a.isPlayer && !(a._maceSwapT >= a._spearStartT && tick - a._maceSwapT <= SPEAR_HIT_WIN)) return 0;
+  return SPEAR_FALL;
+};
