@@ -1,9 +1,9 @@
 // ================= MACE ATTRIBUTE SWAP =================
 // The mace has a real cooldown now (4.5 s between mace hits). Attribute swap skips it: land a hit with another weapon
-// (sword/axe/...), then swap to the mace within ~1 s and hit - that mace hit ignores the cooldown. One swap per
+// (sword/axe/...), then swap to the mace within ~1.5 s and hit - that mace hit ignores the cooldown. One swap per
 // other-weapon hit. Without the swap, a mace hit inside the cooldown does nothing. A spear-mace smash also skips it.
 if (CFG.maceSwap === undefined) CFG.maceSwap = true; DEF.maceSwap = true;
-const MACE_CD = 90, MACE_AS_WINDOW = 20;
+const MACE_CD = 90, MACE_AS_WINDOW = 30;
 let macePopT = -1e9, maceBlockT = -1e9;
 const _attackMaceSwap = attack;
 attack = function (a, t, reach) {
@@ -14,6 +14,7 @@ attack = function (a, t, reach) {
     if (r) { a._asHitT = tick; a._asUsed = false; }
     return r;
   }
+  let swapUsed = false;
   const cdLeft = (a._maceHitT || -999) + MACE_CD - tick;
   if (cdLeft > 0) {
     const swapped = !a._asUsed && tick - (a._asHitT || -999) <= MACE_AS_WINDOW;
@@ -22,10 +23,14 @@ attack = function (a, t, reach) {
       if (a === player) maceBlockT = performance.now();
       return false;                                           // still on cooldown
     }
-    if (swapped) { a._asUsed = true; if (a === player) { macePopT = performance.now(); sfx('ding', a.x, a.y, a.z, 0.5); } }
+    if (swapped) swapUsed = true;
   }
+  const prev = a._maceHitT;
   a._maceHitT = tick;
-  return _attackMaceSwap(a, t, reach);
+  const r = _attackMaceSwap(a, t, reach);
+  if (!r) { a._maceHitT = prev; return r; }                    // a miss / blocked swing doesn't start the cooldown or spend the swap
+  if (swapUsed) { a._asUsed = true; if (a === player) { macePopT = performance.now(); sfx('ding', a.x, a.y, a.z, 0.5); } }
+  return r;
 };
 const _drawHUDMaceSwap = drawHUD;
 drawHUD = function (a) {
