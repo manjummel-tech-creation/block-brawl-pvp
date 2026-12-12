@@ -40,10 +40,13 @@ drawHUD = function (a) {
   if (now - macePopT < 700) txt('ATTRIBUTE SWAP!', W / 2, H / 2 + 156, 22, '#ffb347', 'center');
   else if (p.held && p.held.k === 'mace') {
     const left = (p._maceHitT || -999) + MACE_CD - tick;
-    if (left > 0) {
-      const f = 1 - left / MACE_CD, bw = 60, x = W / 2 - bw / 2, y = H / 2 + 24;
-      hctx.fillStyle = 'rgba(0,0,0,.5)'; hctx.fillRect(x, y, bw, 5);
-      hctx.fillStyle = now - maceBlockT < 400 ? '#ff6a5a' : '#ffb347'; hctx.fillRect(x, y, bw * f, 5);
+    if (left > 0) {                                           // Minecraft-style attack indicator: mace icon + a bar that fills as the cooldown ends
+      const f = 1 - left / MACE_CD, bw = 54, x = W / 2 - bw / 2 + 10, y = H / 2 + 20, flash = now - maceBlockT < 400;
+      const ic = ICON.mace;
+      if (ic) { hctx.imageSmoothingEnabled = false; hctx.globalAlpha = 0.9; hctx.drawImage(ic, W / 2 - bw / 2 - 12, y - 6, 16, 16); hctx.globalAlpha = 1; }
+      hctx.fillStyle = 'rgba(0,0,0,.65)'; hctx.fillRect(x - 1, y - 1, bw + 2, 8);
+      hctx.fillStyle = flash ? '#ff6a5a' : (f > 0.85 ? '#9fffd0' : '#ffb347'); hctx.fillRect(x, y, bw * f, 6);
+      txt((left / 20).toFixed(1) + 's', W / 2, y + 22, 11, flash ? '#ff6a5a' : '#ffd9a0', 'center');
     }
   }
 };
@@ -103,3 +106,16 @@ ICON.spear = pxArt(px => {
   for (let i = 0; i < 4; i++) { px(9 + i, 3 - i, M); px(11 + i, 5 - i, D); }                      // outer fringe
   px(10, 1, L); px(13, 4, D); px(12, 6, D);
 });
+
+// ---------- wind charges launch higher ----------
+const WIND_BOOST = 1.45, WIND_VY_CAP = 2.1;
+const _windBurstHigh = windBurst;
+windBurst = function (x, y, z, owner) {
+  const pre = new Map(); for (const m of mobs) pre.set(m, m.vy);
+  _windBurstHigh(x, y, z, owner);
+  for (const m of mobs) {
+    const v0 = pre.get(m); if (v0 === undefined || m.dead) continue;
+    const gain = m.vy - v0;
+    if (gain > 0.02) m.vy = Math.min(WIND_VY_CAP, v0 + gain * WIND_BOOST);
+  }
+};
