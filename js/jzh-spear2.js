@@ -16,11 +16,12 @@ const _startDashSpear2 = startDash;
 startDash = function (p) {
   const sp = p.isPlayer && !p.dead ? findSpear(p) : null;
   if (p.isPlayer && !sp) { if (!p.dead && tick >= (p.dashCD || 0)) { spearMsg = "No spear - you can't lunge"; spearMsgT = performance.now(); } return; }
-  const cd0 = p.dashCD, g0 = p.onGround;
+  const cd0 = p.dashCD, g0 = p.onGround, vy0 = p.vy;
   _startDashSpear2(p);
   if (p.dashCD === cd0) return;                                       // no lunge happened
   const y = p.yaw * DEG; p._lunDx = -Math.sin(y); p._lunDz = Math.cos(y); p._lunI = 0;
   if (g0 && p.pitch > -2) p.vy = 0;                                    // flat/down on the ground: glide, don't hop
+  if (!g0 && vy0 > 0) p.vy = Math.max(p.vy, vy0);                      // lunging while rising (wind charge): keep going up, never dip
   dashFlashT = -1e9;                                                  // no FOV pop (a soft swell is added below)
   p._lunFov = performance.now();
   if (sp) {
