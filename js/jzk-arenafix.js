@@ -1,10 +1,7 @@
-// ================= NO WATER SPAWNS · NO COBWEBS · COVER BLOCKS IN THE ARENA =================
+// ================= NO WATER SPAWNS · NO COBWEBS =================
 // 1) Nobody spawns or respawns in water: a spawn in a pond is moved to the nearest dry floor.
 // 2) Cobwebs are gone (setting "Allow cobwebs", off by default): web items are taken out of every kit, bag and respawn kit.
-// 3) The arena starts with cover already placed: a handful of pillars and short walls of stone/cobble/planks standing on dry ground,
-//    away from the spawns (setting "Cover blocks", on by default; not on the bridges / house maps).
 if (CFG.allowWebs === undefined) CFG.allowWebs = false; DEF.allowWebs = false;
-if (CFG.coverBlocks === undefined) CFG.coverBlocks = true; DEF.coverBlocks = true;
 const wetAt = (x, y, z) => { const a = getB(x, y, z), b = getB(x, y + 1, z); return (BL[a] && BL[a].liquid) || (BL[b] && BL[b].liquid); };
 function dryFix(m) {
   if (!m || !BL) return;
@@ -31,36 +28,14 @@ function stripWebs(m) {
   strip(m.inv); strip(m.bag); if (m.kitProto) strip(m.kitProto.inv);
   if (m.held && isWeb(m.held)) setHeldVisual(m);
 }
-const COVER_SKIP = ['bridges', 'house'];
-function placeCover() {
-  const sp = spawns || [], pts = [];
-  for (const m of mobs) pts.push([m.x, m.z]); for (const s of sp) pts.push([s[0], s[2]]);
-  const far = (x, z, r) => pts.every(([px, pz]) => Math.hypot(px - x, pz - z) > r);
-  const MAT = [B.COBBLE, B.STONE, B.PLANKS, B.COBBLE];
-  const solidGround = (x, z) => { const y = topY(x, z); if (y < 0) return -1; const g = getB(x, y - 1, z); return (isSolid(g) && !(BL[g] && BL[g].liquid) && g !== B.ICE && getB(x, y, z) === 0) ? y : -1; };
-  let made = 0;
-  for (let tries = 0; tries < 80 && made < 12; tries++) {
-    const x0 = 5 + Math.floor(Math.random() * (WX - 10)), z0 = 5 + Math.floor(Math.random() * (WZ - 10));
-    const wall = Math.random() < 0.5, len = wall ? 3 + Math.floor(Math.random() * 3) : 1 + Math.floor(Math.random() * 2);
-    const alongX = Math.random() < 0.5, h = wall ? 2 : 2 + Math.floor(Math.random() * 2), mat = MAT[Math.floor(Math.random() * MAT.length)];
-    const cells = [];
-    for (let i = 0; i < len; i++) for (let j = 0; j < (wall ? 1 : len); j++) cells.push(wall ? (alongX ? [x0 + i, z0] : [x0, z0 + i]) : [x0 + i, z0 + j]);
-    const y0 = solidGround(cells[0][0], cells[0][1]); if (y0 < 0) continue;
-    if (!cells.every(([x, z]) => x < WX - 2 && z < WZ - 2 && solidGround(x, z) === y0 && far(x + 0.5, z + 0.5, 5))) continue;
-    for (const [x, z] of cells) for (let k = 0; k < h; k++) setB(x, y0 + k, z, mat);
-    made++;
-  }
-  return made;
-}
 const _startGameArenaFix = startGame;
 startGame = function () {
   _startGameArenaFix();
   if (!game || game.client || game.mafia) return;
   for (const m of mobs) { dryFix(m); if (!CFG.allowWebs) stripWebs(m); }
-  if (CFG.coverBlocks && !COVER_SKIP.includes(CFG.map)) placeCover();
 };
 G.startGame = startGame;
 (function () {
-  for (const sec of MENU) { const i = sec.rows.findIndex(x => x[0] === 'map'); if (i >= 0) { sec.rows.splice(i + 1, 0, ['coverBlocks', 'Cover blocks (pillars & walls pre-placed in the arena)', 'tg'], ['allowWebs', 'Allow cobwebs (off = no cobwebs in anyone\'s kit, whatever the cobweb count says)', 'tg']); break; } }
+  for (const sec of MENU) { const i = sec.rows.findIndex(x => x[0] === 'map'); if (i >= 0) { sec.rows.splice(i + 1, 0, ['allowWebs', 'Allow cobwebs (off = no cobwebs in anyone\'s kit, whatever the cobweb count says)', 'tg']); break; } }
 })();
 buildMenu();
