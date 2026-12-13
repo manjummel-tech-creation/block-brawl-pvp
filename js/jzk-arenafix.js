@@ -1,7 +1,5 @@
-// ================= NO WATER SPAWNS · NO COBWEBS =================
+// ================= NO WATER SPAWNS =================
 // 1) Nobody spawns or respawns in water: a spawn in a pond is moved to the nearest dry floor.
-// 2) Cobwebs are gone (setting "Allow cobwebs", off by default): web items are taken out of every kit, bag and respawn kit.
-if (CFG.allowWebs === undefined) CFG.allowWebs = false; DEF.allowWebs = false;
 const wetAt = (x, y, z) => { const a = getB(x, y, z), b = getB(x, y + 1, z); return (BL[a] && BL[a].liquid) || (BL[b] && BL[b].liquid); };
 function dryFix(m) {
   if (!m || !BL) return;
@@ -23,19 +21,10 @@ const _respawnDry = respawn;
 respawn = function (m) { _respawnDry(m); dryFix(m); };
 
 const isWeb = it => it && it.k === 'block' && it.id === B.WEB;
-function stripWebs(m) {
-  const strip = arr => { if (arr) for (let i = 0; i < arr.length; i++) if (isWeb(arr[i])) arr[i] = null; };
-  strip(m.inv); strip(m.bag); if (m.kitProto) strip(m.kitProto.inv);
-  if (m.held && isWeb(m.held)) setHeldVisual(m);
-}
 const _startGameArenaFix = startGame;
 startGame = function () {
   _startGameArenaFix();
   if (!game || game.client || game.mafia) return;
-  for (const m of mobs) { dryFix(m); if (!CFG.allowWebs) stripWebs(m); }
+  for (const m of mobs) { dryFix(m); }
 };
 G.startGame = startGame;
-(function () {
-  for (const sec of MENU) { const i = sec.rows.findIndex(x => x[0] === 'map'); if (i >= 0) { sec.rows.splice(i + 1, 0, ['allowWebs', 'Allow cobwebs (off = no cobwebs in anyone\'s kit, whatever the cobweb count says)', 'tg']); break; } }
-})();
-buildMenu();
