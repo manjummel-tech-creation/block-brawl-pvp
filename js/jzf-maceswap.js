@@ -3,7 +3,7 @@
 // (sword/axe/...), then swap to the mace within ~1.5 s and hit - that mace hit ignores the cooldown. One swap per
 // other-weapon hit. Without the swap, a mace hit inside the cooldown does nothing. A spear-mace smash also skips it.
 if (CFG.maceSwap === undefined) CFG.maceSwap = true; DEF.maceSwap = true;
-const MACE_CD = 90, MACE_AS_WINDOW = 30;
+const MACE_CD = 90, MACE_AS_WINDOW = 40;
 let macePopT = -1e9, maceBlockT = -1e9;
 const _attackMaceSwap = attack;
 attack = function (a, t, reach) {
@@ -121,11 +121,17 @@ windBurst = function (x, y, z, owner) {
 };
 
 // ---------- attribute swap: any swing or item use counts as the first half ----------
-// You don't have to LAND the other item's hit: swinging it (hit or miss), or using it (right-click), then switching to the mace and hitting is enough.
+// You don't even have to swing the other item: holding anything, then switching to the mace and hitting within 2 s is enough (also swinging/using counts).
 const _swingAS = swing;
 swing = function (e) { if (e && e.held && e.held.k !== 'mace') { e._asHitT = tick; e._asUsed = false; } return _swingAS(e); };
 const _playerControlAS = playerControl;
 playerControl = function (p) {
   if (p.held && p.held.k !== 'mace' && !p.dead && (usePress || held('use'))) { p._asHitT = tick; p._asUsed = false; }
-  return _playerControlAS(p);
+  const r = _playerControlAS(p);
+  // EASY attribute swap: holding anything else, then switching to the mace, is the swap - your next mace hit (within 2 s) skips the cooldown
+  const isMace = !!(p.held && p.held.k === 'mace');
+  if (p._asWasMace === undefined) p._asWasMace = isMace;
+  else if (isMace && !p._asWasMace && !p.dead) { p._asHitT = tick; p._asUsed = false; }
+  p._asWasMace = isMace;
+  return r;
 };
