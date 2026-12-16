@@ -41,20 +41,20 @@ botTick = function (b) {
   const sk = b.skill || 0.5;
   let P = b._lw;
   if (!P) {
-    if (tick < (b._lwCD || 0)) return;
+    if (tick < (b._lwCD || 0) || tick < (b._webGate || 0) || tick < (b._webHum || 0)) return;
     const L = predictLanding(t); if (!L || L.ticks < 4 || L.ticks > 90) return;
     if (Math.hypot(L.x + 0.5 - b.x, L.z + 0.5 - b.z) > 16) return;
     const key = L.x + ',' + L.y + ',' + L.z, G2 = LW.get(t);
-    if (G2 && G2.tick > tick - 60 && G2.bots.size >= 3) return;
+    if (G2 && G2.tick > tick - 60 && G2.bots.size >= 1) return;
     if (!G2 || G2.tick <= tick - 60) LW.set(t, { tick, bots: new Set([b]) }); else G2.bots.add(b);
-    if (Math.random() > 0.75 + sk * 0.25) { b._lwCD = tick + 40; return; }            // didn't spot it this time
+    if (Math.random() > 0.3 + sk * 0.35) { b._lwCD = tick + 40; return; }            // didn't spot it this time
     // the guess: weaker bots are often a block off
     let gx = L.x, gz = L.z;
     if (Math.random() < 0.18 * (1 - sk)) { if (Math.random() < 0.5) gx += Math.random() < 0.5 ? 1 : -1; else gz += Math.random() < 0.5 ? 1 : -1; }
-    const n = 3 + Math.round(sk * 2);
+    const n = 1 + Math.round(sk * 1.4);
     const cells = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].slice(0, n).map(([a, c]) => [gx + a, L.y, gz + c]);
     P = b._lw = { cells, until: tick + L.ticks + 10 };
-    b._lwCD = tick + 70;
+    b._lwCD = tick + 360 + ((Math.random() * 300) | 0);
   }
   if (tick > P.until || !P.cells.length) { b._lw = null; return; }
   if (b.using === 'bow' || b.using === 'block') { b.using = null; b.useT = 0; setHeldVisual(b); }   // the trap comes first: lower the bow / shield
@@ -72,6 +72,7 @@ botTick = function (b) {
     b.useCD = 0;
     if (typeof PLANTS !== 'undefined' && PLANTS.has(getB(x, y, z))) rawSet(x, y, z, 0);
     _botPlaceNerf(b, x, y, z, true);                                       // the landing trap skips the normal "web rarely" limit
+    b._webGate = tick + 160 + ((Math.random() * 120) | 0); b._webHum = tick + 260 + ((Math.random() * 260) | 0);
     P.cells.shift();
     break;                                                                 // one web per tick
   }
