@@ -9,7 +9,7 @@ const MT = { bounce: 0.65, dmg: 1.2, pearlV: 0.7, pearlG: 0.02 };
 const _attackMT = attack;
 attack = function (a, t, reach) {
   const mace = !!(a.held && a.held.k === 'mace'), vy0 = a.vy;
-  a._mm = mace && CFG.maceMore ? MT.dmg : 1;
+  a._mm = mace && CFG.maceMore && a.isPlayer ? MT.dmg : 1;     // the +20% is for YOUR mace; bots' smashes keep their balanced numbers
   const r = _attackMT(a, t, reach);
   a._mm = 1;
   if (r && mace && CFG.maceBounceLow && CFG.maceMode === 'bounce' && a.vy > Math.max(1, vy0 + 0.6)) a.vy *= MT.bounce;

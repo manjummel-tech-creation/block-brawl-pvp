@@ -37,7 +37,7 @@ botTick = function (b) {
 };
 const _hurtPun = hurt;
 hurt = function (t, amount, src) {
-  if (CFG.botPunish && t && t.isPlayer && src && src.kind === 'melee' && src.att && !src.att.isPlayer && tick < (src.att._punUntil || 0)) {
+  if (CFG.botPunish && t && t.isPlayer && src && src.kind === 'melee' && src.att && !src.att.isPlayer && !(src.att.held && src.att.held.k === 'mace') && tick < (src.att._punUntil || 0)) {
     const a = src.att, big = (a._punM || 0) >= 2;
     a._punChain = Math.min(0.3, (tick - (a._punHitT || -99) < 40 ? (a._punChain || 0) + 0.1 : 0));
     a._punHitT = tick;

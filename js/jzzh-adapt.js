@@ -35,7 +35,7 @@ endGame = function (team) {
 };
 const _hurtAdapt = hurt;
 hurt = function (t, amount, src) {
-  if (t && t.isPlayer && src && src.kind === 'melee' && src.att && !src.att.isPlayer && diffOn()) amount *= 1.10 + 0.18 * Math.max(0, DIFF.L);
+  if (t && t.isPlayer && src && src.kind === 'melee' && src.att && !src.att.isPlayer && !(src.att.held && src.att.held.k === 'mace') && diffOn()) amount *= 1.10 + 0.18 * Math.max(0, DIFF.L);
   else if (t && !t.isPlayer && src && src.att && src.att.isPlayer && diffOn() && DIFF.L > 0) amount *= 1 - 0.16 * Math.min(1, DIFF.L);   // sturdier bots (-16% damage taken at max level)
   return _hurtAdapt(t, amount, src);
 };
