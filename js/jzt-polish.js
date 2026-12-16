@@ -1,9 +1,7 @@
 // ================= POLISH: armour pieces · calm bot looks · pearl+wind arc · self-webs · air control · real fleeing =================
-// 1) Armour is now separate pieces with the skin showing between them: a helmet cap (face open), a chestplate that stops above the belt,
-//    shoulder pads, thigh guards with a bare knee gap, and boots. No purple "enchant glow" on armour any more.
+// 1) Armour covers the bot's whole body (helmet incl. forehead, chest, arms, legs down to the boots); only the face is left open. No purple "enchant glow".
 // 2) Bot auras (big glowing sprite, ground ring, rising sparks) are gone. The bot's skill is shown quietly as the colour of its name tag.
-// 3) A wind charge no longer sends a pearl rocketing up to teleport you at the top: it kicks the pearl up with a small nudge, and the
-//    pearl then rises, loses its speed and comes DOWN like any pearl (you land where it lands, lower).
+// 3) Pearl grab: a wind charge that passes near a flying pearl bursts on it and kicks it up ~10 blocks; the pearl teleports you at the top, mid-air.
 // 4) Bots that are getting hit and are low can web themselves in (feet + head) so they can't be hit, and heal inside.
 // 5) In the air you steer a lot less (everyone), so you can't air-strafe onto an enemy.
 // 6) Fleeing bots pick a real destination far away and run to it (no more circling), and they only throw up a wall behind them after a
@@ -13,19 +11,17 @@ if (CFG.botSelfWeb === undefined) CFG.botSelfWeb = true; DEF.botSelfWeb = true;
 if (CFG.botTagTier === undefined) CFG.botTagTier = true; DEF.botTagTier = true;
 CFG.botAura = false; DEF.botAura = false;
 
-// ---------- 1) armour as pieces ----------
+// ---------- 1) armour: covers the whole body, only the face is left open ----------
 const _makeModelPieces = makeModel;
 makeModel = function (e) {
   _makeModelPieces(e);
   const am = e.armorMat, P = e.parts; if (!am || !P) return;
   am.emissive.setHex(0);
+  const brow = bx(9, 2.6, 0.6, am); brow.position.set(0, 7.5 * PX, 4.6 * PX); P.head.add(brow);      // the helmet's front covers the forehead: only the face shows
   P.root.traverse(o => {
     if (!o.isMesh || o.material !== am) return;
     const par = o.parent;
-    if (par === P.head) { o.scale.y = 0.5; o.position.y = 6.55 * PX; }                               // helmet = a cap on the top half of the head (front open)
-    else if (par === P.body) { o.scale.set(1, 0.72, 1); o.position.y = 19.76 * PX; }                   // chestplate stops above the belt
-    else if (par === P.armR || par === P.armL) { o.scale.set(1, 0.62, 1); o.position.y = 0.4 * PX; }     // shoulder pad only
-    else if (par === P.legR || par === P.legL) { if (o.position.y > -7 * PX) { o.scale.y = 0.7; o.position.y = -2.35 * PX; } }  // thigh guard, bare knee, then the boot
+    if ((par === P.legR || par === P.legL) && o.position.y > -7 * PX) { o.scale.y = 1.1; o.position.y = -3.7 * PX; }   // leggings run right down to the boots
   });
 };
 const _updateModelsPieces = updateModels;
@@ -50,8 +46,11 @@ drawTag = function (e) {
 })();
 buildMenu();
 
-// ---------- 3) wind charge + pearl: weaker kick, normal arc ----------
-const PEARL_WIND_KICK = 0.12;
+// ---------- 3) wind charge + pearl: the PEARL GRAB is easy ----------
+// A wind charge that flies within ~1.4 blocks of a flying pearl bursts on it (the pearl isn't a solid thing, so before it only worked if the
+// burst happened to be right beside it). The burst kicks the pearl up (moderately: ~10 blocks, not 25), and the pearl teleports you at the top
+// of its climb, mid-air - so you're high up and falling for a mace smash.
+const PEARL_WIND_KICK = 0.6, PEARL_HIT_R = 1.4;
 const _windBurstPF = windBurst;
 windBurst = function (x, y, z, owner) {
   const pre = new Map(); for (const q of PEARLS) pre.set(q, [q.vx, q.vy, q.vz]);
@@ -60,8 +59,23 @@ windBurst = function (x, y, z, owner) {
     const v = pre.get(q); if (!v) continue;
     const dx = q.vx - v[0], dy = q.vy - v[1], dz = q.vz - v[2]; if (!dx && !dy && !dz) continue;
     q.vx = v[0] + dx * PEARL_WIND_KICK; q.vy = v[1] + dy * PEARL_WIND_KICK; q.vz = v[2] + dz * PEARL_WIND_KICK;
-    q.wind = false;                                            // no apex-teleport: it flies up, runs out of speed and falls like a normal pearl
   }
+};
+function segDist(ax, ay, az, bx, by, bz, px, py, pz) {
+  const vx = bx - ax, vy = by - ay, vz = bz - az, l2 = vx * vx + vy * vy + vz * vz || 1e-6;
+  const t = clamp(((px - ax) * vx + (py - ay) * vy + (pz - az) * vz) / l2, 0, 1);
+  return Math.hypot(ax + vx * t - px, ay + vy * t - py, az + vz * t - pz);
+}
+const _tickWindPF = tickWind;
+tickWind = function () {
+  for (const w of windProj) {
+    if (w.dead) continue;
+    for (const q of PEARLS) {
+      const near = Math.min(segDist(w.x, w.y, w.z, w.x + w.vx, w.y + w.vy, w.z + w.vz, q.x, q.y, q.z), segDist(w.x, w.y, w.z, w.x + w.vx, w.y + w.vy, w.z + w.vz, q.x + q.vx, q.y + q.vy, q.z + q.vz));
+      if (near <= PEARL_HIT_R) { windBurst(q.x, q.y, q.z, w.owner); w.dead = true; break; }
+    }
+  }
+  return _tickWindPF();
 };
 
 // ---------- 5) less steering in the air ----------
