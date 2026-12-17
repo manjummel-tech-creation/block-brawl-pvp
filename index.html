@@ -18866,6 +18866,7 @@ function dgHotbar(m) {
   pool.sort((a, b) => (b.n || 0) - (a.n || 0));
   for (const it of pool) { if (it.k === 'totem') { if (totems++ < 2) keep2.push(it); continue; } const key = it.k + (it.id !== undefined ? ':' + it.id : ''); if (seen.has(key)) continue; seen.set(key, 1); keep2.push(it); }
   m.bag.fill(null); keep2.slice(0, m.bag.length).forEach((it, i) => { m.bag[i] = it; });
+  if (typeof loadLayout === 'function' && loadLayout() && typeof applyLayout === 'function') applyLayout(m);      // your own saved arrangement wins over the default one
   const off = offArr(m); if (!off[0] || off[0].k !== 'shield') { if (off[0]) { const j = m.bag.findIndex(x => !x); if (j >= 0) m.bag[j] = off[0]; } off[0] = { k: 'shield' }; }   // shield in the offhand
   if (typeof syncOffhand === 'function') syncOffhand(m);
   m.arrows = Math.max(Math.min(m.arrows || 0, 64), 32); m.sel = 0;
@@ -18945,6 +18946,30 @@ G.startGame = startGame;
   if (!rows.some(x => x[0] === 'botSearch')) rows.splice(i + 1, 0, ['botSearch', "Bots don't always know where you are (they must see/hear you, then search after a pearl)", 'tg']);
 })();
 buildMenu();
+// ===== jzzw-loadout: your loadout is remembered in every kit and game mode =====
+// The hotbar + backpack arrangement is already remembered (i0-layout.js: where each item sits). This adds your OFFHAND (shield / totem) and your selected hotbar slot.
+// Saved in this browser every couple of seconds and put back at the start of every match (dungeon included).
+const LO_KEY = 'bbLoadout';
+function loSave() {
+  if (!player || player.dead || !player.inv) return;
+  const o = offArr(player)[0], sel = player.sel >= 0 ? player.sel : 0;
+  try { localStorage.setItem(LO_KEY, JSON.stringify({ off: o ? o.k : 'none', sel })); } catch (e) {}
+}
+function loApply(p) {
+  let L = null; try { L = JSON.parse(localStorage.getItem(LO_KEY) || 'null'); } catch (e) {}
+  if (!L || !p || !p.inv) return;
+  if (!p.bag) p.bag = new Array(27).fill(null);
+  const off = offArr(p);
+  if (L.off && L.off !== 'none' && (!off[0] || off[0].k !== L.off)) {                // want a different offhand item and we own one
+    for (const arr of [p.inv, p.bag]) { const i = arr.findIndex(it => it && it.k === L.off); if (i >= 0) { swapOffhand(arr, i); break; } }
+  } else if (L.off === 'none' && off[0] && off[0].k === 'shield') { const j = p.bag.findIndex(x => !x); if (j >= 0) { p.bag[j] = off[0]; off[0] = null; syncOffhand(p); } }
+  if (typeof L.sel === 'number' && L.sel >= 0 && L.sel < 9) { p.sel = -1; p.select(L.sel); setHeldVisual(p); }
+}
+const _startGameLO = startGame;
+startGame = function (...a) { _startGameLO(...a); if (game && player && !(typeof NET !== 'undefined' && NET.role === 'client')) loApply(player); };
+G.startGame = startGame;
+const _gameTickLO = gameTick;
+gameTick = function () { const t0 = tick; _gameTickLO(); if (tick !== t0 && tick % 60 === 0) loSave(); };
 
 </script>
 </body></html>

@@ -107,6 +107,7 @@ function dgHotbar(m) {
   pool.sort((a, b) => (b.n || 0) - (a.n || 0));
   for (const it of pool) { if (it.k === 'totem') { if (totems++ < 2) keep2.push(it); continue; } const key = it.k + (it.id !== undefined ? ':' + it.id : ''); if (seen.has(key)) continue; seen.set(key, 1); keep2.push(it); }
   m.bag.fill(null); keep2.slice(0, m.bag.length).forEach((it, i) => { m.bag[i] = it; });
+  if (typeof loadLayout === 'function' && loadLayout() && typeof applyLayout === 'function') applyLayout(m);      // your own saved arrangement wins over the default one
   const off = offArr(m); if (!off[0] || off[0].k !== 'shield') { if (off[0]) { const j = m.bag.findIndex(x => !x); if (j >= 0) m.bag[j] = off[0]; } off[0] = { k: 'shield' }; }   // shield in the offhand
   if (typeof syncOffhand === 'function') syncOffhand(m);
   m.arrows = Math.max(Math.min(m.arrows || 0, 64), 32); m.sel = 0;
