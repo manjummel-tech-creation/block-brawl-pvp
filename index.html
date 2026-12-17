@@ -17898,6 +17898,7 @@ function genDungeon(seed) {
     for (let s of [-1, 1]) { for (let k = 0; k < 7; k++) bx(1, 3, s * (3 + k), s * (3 + k), 24 + k * 0.4 | 0, 25 + (k * 0.5 | 0), OB); }   // curved horns
     for (let s of [-1, 1]) for (let k = 0; k < 14; k++) bx(0, 0, s * (12 + k), s * (12 + k), 12 + (k * 0.8 | 0), 24 - (k * 0.3 | 0), k % 3 === 0 ? OB : DS);   // wings against the wall
   }
+  DG.perches = [];
   const WA = B.WATER, LV = B.LAVA || B.OBSIDIAN, WB = B.WEB;
   for (let r = 0; r < DG.N; r++) {                                                // ...with five huge chambers carved out, each with its own theme
     const x0 = dgWall(r) + 1, x1 = dgWall(r + 1) - 1, boss = r === DG.N - 1, M = DG.MID;
@@ -17957,7 +17958,7 @@ function genDungeon(seed) {
       for (const px of [x0 + 14, x0 + 22]) for (const pz of [14, WZ - 15]) pillar(px, pz, true);
       for (const px of [x0 + 14, x0 + 22]) arch(px, 14, WZ - 15);
       for (const [tx, tz] of [[x0 + 8, 7], [x0 + 8, WZ - 8], [x0 + 28, 7], [x0 + 28, WZ - 8]]) {     // perches: tower + platform + stairs (his dive spots)
-        const PH = G + 7;
+        const PH = G + 7; DG.perches.push([tx + 0.5, PH + 1, tz + 0.5]);
         fill(tx - 1, tx + 1, G + 1, PH - 1, tz - 1, tz + 1, OB); fill(tx - 3, tx + 3, PH, PH, tz - 3, tz + 3, NB); fill(tx - 3, tx + 3, PH + 1, PH + 1, tz - 3, tz - 3, 0);
         for (const [ex, ez] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { fill(tx + ex, tx + ex, PH + 1, PH + 3, tz + ez, tz + ez, DS); rawSet(tx + ex, PH + 4, tz + ez, GS); }
         for (let i = 0; i < 7; i++) { const sx = tx + 4 + i; fill(sx, sx, G + 1, PH - i, tz, tz, NB); fill(sx, sx, G + 1, PH - i, tz + (tz < M ? 1 : -1), tz + (tz < M ? 1 : -1), NB); }
@@ -17966,6 +17967,13 @@ function genDungeon(seed) {
       knight(x0 + 18, 1, 'sword'); knight(x0 + 18, -1, 'sword');
       demonColossus(x1, M);
     }
+  }
+  DG.ledges = {};
+  for (const r of [1, 3]) {                                                       // ambush niche: carved into the wall right above the gate (he stands on the lintel)
+    const gx = dgWall(r);
+    fill(gx, gx, G + 11, G + 15, DG.GZ0 - 1, DG.GZ1 + 1, 0);
+    for (const z of [DG.GZ0 - 2, DG.GZ1 + 2]) rawSet(gx + 1, G + 12, z, GS);          // faint glowstone studs hint that something's up there
+    DG.ledges[r] = [gx + 0.5, G + 11, DG.MID + 0.5];
   }
   for (let k = 0; k <= DG.N; k++) {                                                // the gates: obsidian, a glowstone arch, a lintel (k = 0 is the sealed entrance)
     const gx = dgWall(k); if (k > 0 && k < DG.N) { /* openable */ }
@@ -17984,17 +17992,18 @@ ATMO.dungeon = { bg: 0x040104, fog: 0x0b0408, near: 6, far: 46, sky: false, tint
 })();
 
 const DG_SPECS = [
-  { room: 0, label: 'Grunt',   n: 1, skill: 0.30, aggro: 0.5,  armor: 'leather', prot: 0, tier: 'stone',   sharp: 0, gap: 1, totems: 0, names: ['Rotgut', 'Mudd', 'Skab'],
-    extra: [] },
-  { room: 1, label: 'Soldier', n: 1, skill: 0.50, aggro: 0.65, armor: 'chain',   prot: 0, tier: 'iron',    sharp: 0, gap: 2, totems: 0, names: ['Cpl. Voss', 'Sgt. Harl', 'Pvt. Drell', 'Cpl. Brann'],
-    extra: [{ k: 'pearl', n: 1 }], shield: true },
-  { room: 2, label: 'Knight',  n: 1, skill: 0.70, aggro: 0.75, armor: 'iron',    prot: 1, tier: 'diamond', sharp: 1, gap: 3, totems: 1, names: ['Sir Aldric', 'Sir Maren', 'Sir Toll', 'Sir Edrik'],
-    extra: [{ k: 'axe', tier: 'diamond', sharp: 1 }, { k: 'pearl', n: 2 }, { k: 'wind', n: 3 }], shield: true },
-  { room: 3, label: 'Elite',   n: 1, skill: 0.90, aggro: 0.9,  armor: 'diamond', prot: 3, tier: 'diamond', sharp: 3, gap: 4, totems: 1, names: ['Kage', 'Nyx', 'Vesper', 'Ronin', 'Cipher'],
-    extra: [{ k: 'mace' }, { k: 'wind', n: 6 }, { k: 'pearl', n: 3 }, { k: 'axe', tier: 'diamond', sharp: 2 }], shield: true },
-  // the boss: a duel. Not a sponge: normal-ish armour and health, but it fights like the best player in the game (sword, mace + wind charges, pearls, shield, totems)
-  { room: 4, label: 'THE WARDEN', n: 1, boss: true, skill: 1, aggro: 1, armor: 'netherite', prot: 2, tier: 'netherite', sharp: 3, gap: 4, totems: 3, shield: true,
-    extra: [{ k: 'mace' }, { k: 'wind', n: 12 }, { k: 'pearl', n: 6 }, { k: 'axe', tier: 'netherite', sharp: 1 }] }
+  // every champion has its own fight style (see jzzt-trialstyles.js) and hits you harder than normal (dmg)
+  { room: 0, label: 'Grunt',   n: 1, skill: 0.62, aggro: 0.9,  armor: 'diamond',   prot: 2, tier: 'diamond',   sharp: 2, gap: 3, totems: 1, dmg: 1.3, style: 'brawler', title: 'the Brawler', names: ['Rotgut'],
+    extra: [{ k: 'axe', tier: 'diamond', sharp: 1 }], shield: true },
+  { room: 1, label: 'Soldier', n: 1, skill: 0.74, aggro: 0.95, armor: 'netherite', prot: 2, tier: 'netherite', sharp: 2, gap: 3, totems: 1, dmg: 1.5, style: 'hunter', title: 'the Hunter', names: ['Voss'], ambush: true,
+    extra: [{ k: 'mace' }, { k: 'wind', n: 8 }, { k: 'pearl', n: 2 }], shield: true },
+  { room: 2, label: 'Demolitionist', n: 1, skill: 0.80, aggro: 0.95, armor: 'netherite', prot: 3, tier: 'netherite', sharp: 2, gap: 4, totems: 2, dmg: 1.4, style: 'demo', title: 'the Demolitionist', names: ['Dyna'],
+    extra: [{ k: 'pearl', n: 4 }, { k: 'wind', n: 4 }], shield: true },
+  { room: 3, label: 'Elite',   n: 1, skill: 0.88, aggro: 1,    armor: 'netherite', prot: 3, tier: 'netherite', sharp: 3, gap: 4, totems: 2, dmg: 1.6, style: 'trapper', title: 'the Trapper', names: ['Kage'], ambush: true,
+    extra: [{ k: 'mace' }, { k: 'wind', n: 8 }, { k: 'pearl', n: 4 }, { k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'block', id: B.WEB, n: 14 }], shield: true },
+  // the boss: a duel against the best player in the game
+  { room: 4, label: 'THE WARDEN', n: 1, boss: true, skill: 1, aggro: 1, armor: 'netherite', prot: 3, tier: 'netherite', sharp: 4, gap: 5, totems: 4, dmg: 1.4, style: 'warden', title: 'guardian of the fifth trial', shield: true,
+    extra: [{ k: 'mace' }, { k: 'wind', n: 16 }, { k: 'pearl', n: 8 }, { k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'block', id: B.WEB, n: 10 }] }
 ];
 // ---------- everyone is a named character with their own skin ----------
 const DG_LOOKS = {
@@ -18009,6 +18018,7 @@ const DG_LOOKS = {
             { tone: '#e6b893', hair: 'long', hairCol: '#d8c070', shirt: '#9a9aa5', outfit: 'jacket', accent: '#ffd23a', pants: '#4a4a52', shoes: '#3a3a3a', eye: '#2a8a4a', cape: '#a02020', capeDesign: 0 },
             { tone: '#a8764f', hair: 'buzz', hairCol: '#1a1008', shirt: '#7a7a88', outfit: 'jacket', accent: '#ffffff', pants: '#3a3a42', shoes: '#2a2a2a', eye: '#1a1a1a', beard: true, cape: '#202a60', capeDesign: 0 },
             { tone: '#c69c7b', hair: 'short', hairCol: '#6a3a1a', shirt: '#8a8a95', outfit: 'jacket', accent: '#b0202a', pants: '#4a4a52', shoes: '#3a3a3a', eye: '#2a5aff', cape: '#2a2a2a', capeDesign: 0 }],
+  Demolitionist: [{ tone: '#c69c7b', hair: 'cap', hatCol: '#e8a020', shades: true, shirt: '#c05a10', outfit: 'jacket', accent: '#ffd23a', pants: '#3a2a1a', shoes: '#1a1208', eye: '#2a1a0a', beard: true, cape: '#c02020', capeDesign: 3 }],
   Elite:   [{ tone: '#c69c7b', hair: 'beanie', hatCol: '#1c3a22', mask: true, maskCol: '#1a1a1a', eye: '#8aff6a', shirt: '#15281a', outfit: 'hoodie', accent: '#8aff6a', pants: '#10180f', shoes: '#0f1a0f', cape: '#1c3a22', capeDesign: 0 },
             { tone: '#8a5a3c', hair: 'mohawk', hairCol: '#4ad8ff', shades: true, acc: 'spikes', shirt: '#101820', outfit: 'tracksuit', accent: '#4ad8ff', pants: '#101820', shoes: '#4ad8ff', cape: '#101820', capeDesign: 2 },
             { tone: '#e8e0e8', hair: 'short', hairCol: '#0a0a0a', eye: '#ff2a2a', shirt: '#14141a', outfit: 'jacket', accent: '#b0202a', pants: '#14141a', shoes: '#0a0a0a', cape: '#7a0a1a', capeDesign: 1 },
@@ -18022,7 +18032,7 @@ botLook = function (e) {
   if (!L) return _botLookDG(e);
   return Object.assign({ seed: e.name, hairCol: '#0a0a0a', hatCol: '#101014', eye: '#2a1a0a', hair: 'short', shades: false, mask: false, maskCol: '#1a1a1a', beard: false, emblem: 'star', acc: null, look: e.name }, L);
 };
-const DG_TRIAL = ['I · THE GRUNTS', 'II · THE SOLDIERS', 'III · THE KNIGHTS', 'IV · THE ELITES', 'V · THE WARDEN'];
+const DG_TRIAL = ['I · THE BRAWLER', 'II · THE HUNTER', 'III · THE DEMOLITIONIST', 'IV · THE TRAPPER', 'V · THE WARDEN'];
 let DNG = null;                                                                    // { cleared:[..], pending, torch, aura..., }
 const dgRoomOf = x => clamp(Math.floor(x / DG.RW), 0, DG.N - 1);
 const dgBots = () => mobs.filter(m => m._dg);
@@ -18058,7 +18068,8 @@ startGame = function (...a) {
       // stand in its chamber (east half), away from the statues and pillars
       const x0 = dgWall(sp.room) + 1;
       if (sp.boss) spawnPoint(b, [dgWall(sp.room + 1) - 4, G + 1, DG.MID + 0.5]);
-      else for (let t = 0; t < 60; t++) {
+      else if (sp.ambush && DG.ledges[sp.room]) { spawnPoint(b, DG.ledges[sp.room]); b._dg.ambush = true; }
+      else if (!b._dg.ambush) for (let t = 0; t < 60; t++) {
         const x = x0 + 12 + Math.random() * 22, z = (sp.room === 1 || sp.room === 2) ? 17 + Math.random() * 11 : 11 + Math.random() * 23;
         let clear = true; for (const [ox, oz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (getB(Math.floor(x) + ox, G + 1, Math.floor(z) + oz)) clear = false;
         if (!clear) continue;
@@ -18111,6 +18122,14 @@ setB = function (x, y, z, id) {
   return _setBDG(x, y, z, id);
 };
 
+// the ambusher leaps off its ledge: mace out, steered onto you by the normal mace-dive logic
+function dgAmbush(b) {
+  const mi = b.inv.findIndex(i => i && i.k === 'mace'); if (mi < 0) return;
+  const dx = player.x - b.x, dz = player.z - b.z, d = Math.hypot(dx, dz) || 1;
+  b.vx = dx / d * 0.16; b.vz = dz / d * 0.16; b.vy = 0.3; b.onGround = false; b._macePh = 'dive'; b._diveMiss = null; holdSlot(b, mi);
+  sfx('swing', b.x, b.y, b.z, 0.9); burst(b.x, b.y + 1, b.z, 6, ['#444444', '#777777'], 1, 0.4, 0.1, 4);
+}
+
 // ---------- gates ----------
 function dgOpenGate(k) {                                                           // wall k, grind open from the top row down
   if (DNG.door[k]) return; DNG.door[k] = { y: DG.GY1, next: tick + 6 };
@@ -18143,6 +18162,7 @@ gameTick = function () {
     const inRoom = !player.dead && player.x > dgWall(b._dg.room) + (b.boss ? 3.5 : 0.3);
     if (inRoom || b.dmgTaken > 0) {
       b._dg.wait = false;
+      if (b._dg.ambush) dgAmbush(b);
       if (b.boss) { dgSealGate(b._dg.room); sfx('death', b.x, b.y, b.z); }
       else if (!DNG['said' + b._dg.room]) { DNG['said' + b._dg.room] = 1; centerMsg('TRIAL ' + DG_TRIAL[b._dg.room], ''); setTimeout(() => { if (DNG && game && !game.over) centerMsg('', ''); }, 1800); }
     }
@@ -18162,7 +18182,7 @@ gameTick = function () {
   const bo = mobs.find(m => m.boss && !m.dead);
   if (bo && !bo._dg.wait) {
     if (tick % 3 === 0) burst(bo.x + (Math.random() - 0.5), bo.y + 0.4 + Math.random() * 2, bo.z + (Math.random() - 0.5), 1, ['#ff2a2a', '#7a0aff', '#ffb04a'], 0.8, 0.9, 0.09, 1);
-    const left = (bo.totemSpare || 0) + (offArr(bo)[0] && offArr(bo)[0].k === 'totem' ? 1 : 0), every = 80 - Math.min(3, 3 - left) * 10;   // 4 s, down to 2.5 s as it loses totems
+    const left = (bo.totemSpare || 0) + (offArr(bo)[0] && offArr(bo)[0].k === 'totem' ? 1 : 0), every = 64 - Math.min(3, 3 - left) * 8;   // 4 s, down to 2.5 s as it loses totems
     if (CFG.dungeonAura && game.countdown <= 0 && tick >= DNG.pulseAt && bo.onGround && !bo._macePh) {
       DNG.pulseAt = tick + every; DNG.wave = { t0: tick, x: bo.x, y: bo.y, z: bo.z, hit: false }; DNG.ringT = 0; DNG.ringAt = [bo.x, bo.y + 0.15, bo.z]; sfx('death', bo.x, bo.y, bo.z, 0.6);
     }
@@ -18180,7 +18200,7 @@ gameTick = function () {
 // ---------- the Warden is a touch quicker and a bit hard to knock around (no damage padding) ----------
 const _dealDamageDG = dealDamage;
 dealDamage = function (t, amt, src) {
-  /* no damage multipliers: the Warden wins with skill, not numbers */
+  if (t === player && src && src.att && src.att._dg) { amt *= src.att._dg.spec.dmg || 1; if (t.inWeb) amt *= 2; if (!src.att.boss && amt > 17) amt = 17; }   // dungeon enemies hit harder, and you're done for in a cobweb   // a mace ambush hurts, but doesn't one-shot a full-health player
   return _dealDamageDG(t, amt, src);
 };
 const _knockbackDG = knockback;
@@ -18463,9 +18483,9 @@ botTick = function (b) {
   const hasMace = b.inv.some(i => i && i.k === 'mace'), hasWind = b.inv.some(i => i && i.k === 'wind' && i.n > 0);
   if (hasMace && hasWind && !b._macePh && b.onGround && hp >= 7 && d > 1.5 && d < 6.5 && Math.abs(dy) < 2.2 && tick >= (b._waCombo || 0) && typeof botThrowWind === 'function') {
     const low = t.health + (t.absorption || 0) < 12, whiff = t.swingT > 0 && tick - (t.lastHitT || -99) > 6, knocked = (t.hitStun || 0) > 0 || (t.vy > 0.2 && !t.onGround);
-    const p = 0.07 + (low ? 0.08 : 0) + (whiff ? 0.06 : 0) + (knocked ? 0.1 : 0) + (t.onGround ? 0.03 : -0.03);
+    const p = 0.11 + (low ? 0.1 : 0) + (whiff ? 0.06 : 0) + (knocked ? 0.1 : 0) + (t.onGround ? 0.03 : -0.03);
     b._waCombo = tick + 8;
-    if (Math.random() < p && botThrowWind(b, 89)) { b._macePh = 'dive'; b._maceCD = tick + 60; b._mpCD = tick + 100; b._waCombo = tick + 110 + ((Math.random() * 60) | 0); b.windCD = 10; if (typeof rollDive === 'function') rollDive(b, t); return; }
+    if (Math.random() < p && botThrowWind(b, 89)) { b._macePh = 'dive'; b._maceCD = tick + 60; b._mpCD = tick + 100; b._waCombo = tick + 70 + ((Math.random() * 40) | 0); b.windCD = 10; if (typeof rollDive === 'function') rollDive(b, t); return; }
   }
   // ---- 3) pearls: close a big gap, or take the high ground back ----
   const pi = b.inv.findIndex(i => i && i.k === 'pearl' && i.n > 0);
@@ -18479,9 +18499,205 @@ botTick = function (b) {
       throwPearl(b); b._reslot = tick + 4;
     }
   }
+  // ---- 3b) the perches: pearl up onto a tower, then dive off it with the mace ----
+  if (DG.perches && DG.perches.length) {
+    const onPerch = b.onGround && b.y > DG.G + 6;
+    if (onPerch && !b._macePh) {
+      if (!b._perchT) b._perchT = tick;
+      if (tick - b._perchT > 14 + ((b.id * 7) % 10) && d < 30 && hasMace) { const mi = b.inv.findIndex(i => i && i.k === 'mace'); b.vx = dx / (d || 1) * 0.2; b.vz = dz / (d || 1) * 0.2; b.vy = 0.28; b.onGround = false; b._macePh = 'dive'; b._diveMiss = null; if (typeof rollDive === 'function') rollDive(b, t); holdSlot(b, mi); b._perchT = 0; return; }
+    } else if (!onPerch) b._perchT = 0;
+    if (pi >= 0 && b.onGround && b.y < DG.G + 3 && !b._macePh && hp >= 9 && d > 7 && d < 30 && tick >= (b._waPerch || 0) && Math.random() < 0.014) {
+      let best = null, bd = 99; for (const pp of DG.perches) { const q = Math.hypot(pp[0] - t.x, pp[2] - t.z); if (q < bd && Math.hypot(pp[0] - b.x, pp[2] - b.z) > 6) { bd = q; best = pp; } }
+      if (best && bd < 22) { b._waPerch = tick + 360; b.select(pi); aimAt(b, best[0], best[1] + 0.5, best[2], true); b.pitch = clamp(b.pitch - 14 - Math.hypot(best[0] - b.x, best[2] - b.z) * 0.55, -89, 89); b.inv[pi].n--; if (b.inv[pi].n <= 0) b.inv[pi] = null; throwPearl(b); b._reslot = tick + 4; }
+    }
+  }
+  // ---- 3c) low on health: pearl to the farthest perch to eat and reset ----
+  if (hp < 7 && pi >= 0 && b.onGround && b.y < DG.G + 3 && d < 9 && tick >= (b._waFlee || 0) && DG.perches && DG.perches.length) {
+    let best = null, bd = -1; for (const pp of DG.perches) { const q = Math.hypot(pp[0] - t.x, pp[2] - t.z); if (q > bd) { bd = q; best = pp; } }
+    b._waFlee = tick + 500; b.select(pi); aimAt(b, best[0], best[1] + 0.5, best[2], true); b.pitch = clamp(b.pitch - 14 - Math.hypot(best[0] - b.x, best[2] - b.z) * 0.55, -89, 89);
+    b.inv[pi].n--; if (b.inv[pi].n <= 0) b.inv[pi] = null; throwPearl(b); b._reslot = tick + 4; return;
+  }
+  // ---- 3d) you're blocking: switch to the axe and break your shield ----
+  const ai = b.inv.findIndex(i => i && i.k === 'axe');
+  if (ai >= 0 && t.shieldUp && d < 4 && !b._macePh) { b._axeUntil = tick + 30; if (b.sel !== ai) holdSlot(b, ai); }
+  else if (b._axeUntil && tick > b._axeUntil) { b._axeUntil = 0; holdSlot(b, b.ai.weaponSlot >= 0 ? b.ai.weaponSlot : 0); }
+  // ---- 3e) webs: trap you, then punish (you take double damage in a cobweb) ----
+  b._webHum = 0;
+  if (d < 6 && d > 1.8 && b.onGround && !b._macePh && tick >= (b._waWeb || 0) && Math.random() < 0.05 && typeof botPlace === 'function') {
+    if (botPlace(b, Math.floor(t.x), Math.floor(t.y), Math.floor(t.z), true)) b._waWeb = tick + 130;
+  }
   // ---- 4) never stand still while the sword recharges ----
   if (b.onGround && !b._macePh && d < 5 && cooldown(b) < 0.5 && b.in && b.in.f === 0 && b.in.s === 0) b.in = { f: -0.3, s: (tick >> 3) & 1 ? 1 : -1, jump: false };
 };
+// ===== jzzt-trialstyles: every dungeon champion has its own fight style, voice and entrance =====
+//  Rotgut (Brawler)    : relentless sprint + jump-crit spam, goes berserk (faster) at half health.
+//  Voss (Hunter)       : waits above the gate, mace-dives you, then keeps wind-charge + mace combos coming.
+//  Dyna (Demolitionist): kites at range and sends TNT MINECARTS rolling at you. HIT A CART to knock it back at Dyna.
+//  Kage (Trapper)      : ambush from above, then webs your feet and pounces (in a cobweb you take double damage from everyone).
+//  The Warden          : see jzzs-wardenai.js.
+// Plus: speech bubbles (intro / taunts / death), entrance cutscenes, death bursts, and everyone is a bit faster.
+const TS = { carts: [], sayEl: null, sayT: 0 };
+const DG_LINES = {
+  Rotgut: { intro: ['Fresh meat! Come here!', 'Another one for the pit!'], hit: ['That all you got?!', 'Hah! Tickles!'], land: ['Squish!', 'Stay down!'], half: ['NOW I\'M ANGRY!'], low: ['No... not like this...'], die: ['Tell Voss... he\'s next...'] },
+  Voss:   { intro: ['Look up.'], hit: ['Nice reflexes.', 'You\'ll tire.'], land: ['From above, always.', 'Never look down.'], half: ['Time to climb again.'], low: ['Impossible...'], die: ['The gate... holds nothing for you...'] },
+  Dyna:   { intro: ['Lit the fuse before you walked in!', 'Hope you like fireworks.'], hit: ['Careful, I\'m flammable!', 'Ow! Okay, bigger boom.'], land: ['BOOM!', 'Kaboom, baby.'], half: ['Ohh, the good stuff now!'], low: ['Last cart...'], die: ['Should\'ve... packed more TNT...'] },
+  Kage:   { intro: ['Shh.'], hit: ['Hm. Not bad.', 'You bleed like the rest.'], land: ['Caught.', 'Stuck. Perfect.'], half: ['Enough games.'], low: ['You can\'t... see me...'], die: ['The Warden... sees everything...'] },
+  'THE WARDEN': { intro: ['I have waited a long time for someone worth killing.'], hit: ['Good.', 'Again.', 'Finally.'], land: ['Too slow.', 'You were mine the moment you walked in.'], half: ['You are better than the others.', 'Impressive. Now stop playing.'], low: ['I will not fall to you!'], die: ['Well... fought...'] }
+};
+const tsPick = a => a[(Math.random() * a.length) | 0];
+function dgSay(b, text) {
+  if (!game || game.over || !b) return;
+  let el = TS.sayEl;
+  if (!el) {
+    el = TS.sayEl = document.createElement('div'); el.id = 'dgSay';
+    el.style.cssText = 'position:fixed;left:50%;bottom:19%;transform:translateX(-50%);max-width:70vw;padding:9px 20px;background:rgba(10,4,6,.72);border:1px solid rgba(255,110,80,.45);border-radius:4px;color:#f2e6dc;font:italic 600 19px/1.3 Georgia,serif;text-align:center;letter-spacing:.3px;pointer-events:none;opacity:0;transition:opacity .25s;z-index:30;text-shadow:0 1px 3px #000';
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<span style="font:700 13px sans-serif;letter-spacing:2px;color:${b.boss ? '#ff5a3a' : '#ffb04a'};text-transform:uppercase;display:block;margin-bottom:2px">${b.name}</span>“${text}”`;
+  el.style.opacity = '1'; TS.sayT = performance.now() + 3200 + text.length * 35;
+  sfx('place', b.x, b.y, b.z, 0.3);
+}
+function dgLine(b, key, chance) {
+  const L = DG_LINES[b.name]; if (!L || !L[key]) return;
+  if (chance !== undefined && Math.random() > chance) return;
+  dgSay(b, tsPick(L[key]));
+}
+setInterval(() => { if (TS.sayEl && TS.sayEl.style.opacity === '1' && performance.now() > TS.sayT) TS.sayEl.style.opacity = '0'; }, 250);
+
+// ---------- TNT minecarts ----------
+const cartBody = new THREE.MeshLambertMaterial({ color: 0x3a3a42 }), cartBand = new THREE.MeshLambertMaterial({ color: 0xf0f0f0 });
+function launchCart(b, t, spread) {
+  const dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz) || 1, a = Math.atan2(dz, dx) + (spread || 0), sp = 0.32;
+  const g = new THREE.Group(), tm = new THREE.MeshLambertMaterial({ color: 0xc02020 });
+  const bd = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.4, 1.3), cartBody); bd.position.y = 0.25; g.add(bd);
+  const tn = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.56, 0.76), tm); tn.position.y = 0.74; g.add(tn);
+  const bn = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.16, 0.8), cartBand); bn.position.y = 0.74; g.add(bn);
+  const c = { x: b.x + Math.cos(a) * 1.4, y: b.y + 0.1, z: b.z + Math.sin(a) * 1.4, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, fuse: 110, owner: b, rev: false, g, tm };
+  g.position.set(c.x, c.y, c.z); scene.add(g); TS.carts.push(c);
+  sfx('swing', b.x, b.y, b.z, 0.8); burst(c.x, c.y + 0.6, c.z, 6, ['#ffcc66', '#ff8833'], 1.2, 0.4, 0.08, 1);
+}
+function cartDetonate(c) { scene.remove(c.g); TS.carts.splice(TS.carts.indexOf(c), 1); explode(c.x, c.y + 0.5, c.z, c.rev ? player : c.owner, 4.6);
+  if (c.rev && c.owner && !c.owner.dead && Math.hypot(c.owner.x - c.x, c.owner.z - c.z) < 4.6) { hurt(c.owner, 9, { kind: 'explosion', att: player, bypass: true }); dgLine(c.owner, 'hit'); } }
+function cartsClear() { for (const c of TS.carts) scene.remove(c.g); TS.carts.length = 0; }
+function cartsTick() {
+  for (const c of TS.carts.slice()) {
+    c.fuse--;
+    const tg = c.rev ? c.owner : player, dx = tg.x - c.x, dz = tg.z - c.z, d = Math.hypot(dx, dz) || 1, sp = c.rev ? 0.5 : 0.32;
+    const k = c.rev ? 0.25 : 0.07; c.vx += (dx / d * sp - c.vx) * k; c.vz += (dz / d * sp - c.vz) * k;      // it steers a little toward its target
+    const m = Math.hypot(c.vx, c.vz) || 1; c.vx = c.vx / m * sp; c.vz = c.vz / m * sp;
+    const nx = c.x + c.vx, nz = c.z + c.vz;
+    if (isSolid(getB(nx, c.y + 0.2, nz))) { if (!isSolid(getB(nx, c.y + 1.2, nz)) && !isSolid(getB(nx, c.y + 2.2, nz))) { c.y += 1; c.x = nx; c.z = nz; } else { cartDetonate(c); continue; } } else { c.x = nx; c.z = nz; }
+    if (!isSolid(getB(c.x, c.y - 0.1, c.z))) c.y -= 0.3;
+    c.g.position.set(c.x, c.y, c.z); c.g.rotation.y = Math.atan2(c.vx, c.vz);
+    c.tm.color.setHex(c.fuse < 40 && (c.fuse >> 2) % 2 ? 0xffffff : 0xc02020);
+    if (tick % 2 === 0) burst(c.x, c.y + 1.1, c.z, 1, ['#ffcc66', '#ff8833', '#888888'], 0.6, 0.4, 0.05, 1);
+    const victims = c.rev ? [c.owner] : [player];
+    let near = false; for (const v of victims) if (v && !v.dead && Math.hypot(v.x - c.x, v.z - c.z) < 1.7 && Math.abs(v.y - c.y) < 2) near = true;
+    if (near || c.fuse <= 0) cartDetonate(c);
+  }
+}
+// hitting a cart knocks it back at its owner
+const _playerControlTS = playerControl;
+playerControl = function (p) {
+  if (TS.carts.length && typeof clickQ !== 'undefined' && clickQ > 0 && !p.dead && p === player) {
+    const d = p.look(), ex = p.x, ey = p.y + p.eyeH, ez = p.z;
+    for (const c of TS.carts) {
+      if (c.rev) continue;
+      const t = rayBox(ex, ey, ez, d[0], d[1], d[2], [c.x - 0.7, c.y, c.z - 0.8, c.x + 0.7, c.y + 1.2, c.z + 0.8]);
+      if (t >= 0 && t <= 4.2) { c.rev = true; c.fuse = Math.max(c.fuse, 80); sfx('hit', c.x, c.y, c.z); burst(c.x, c.y + 0.8, c.z, 10, ['#ffffff', '#ffcc66'], 2, 0.5, 0.1, 2); feed('You sent the TNT cart back!', '#ffd23a'); break; }
+    }
+  }
+  return _playerControlTS(p);
+};
+
+// ---------- the fight styles ----------
+const _botTickTS = botTick;
+botTick = function (b) {
+  _botTickTS(b);
+  if (!DNG || !b._dg || b.boss || b._dg.wait || b.dead || !game || game.over || game.countdown > 0 || (typeof CUT !== 'undefined' && CUT.on)) return;
+  const t = b.ai && b.ai.t; if (!t || t.dead || b.inWeb || (b.stunT || 0) > tick || b.gliding) return;
+  const dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz), dy = t.y - b.y, st = b._dg.spec.style, hp = b.health + b.absorption, hasWind = b.inv.some(i => i && i.k === 'wind' && i.n > 0), hasMace = b.inv.some(i => i && i.k === 'mace');
+  if (st === 'brawler') {
+    if (d < 3.4 && b.onGround && tick >= (b._jc || 0) && !b._macePh) { b.in = Object.assign({}, b.in || {}, { f: 1, jump: true }); b._jc = tick + 12 + ((Math.random() * 8) | 0); }
+    if (hp < 12) b.sprinting = true;
+  } else if (st === 'hunter' || st === 'trapper') {
+    if (hasMace && hasWind && !b._macePh && b.onGround && hp >= 7 && d > 1.5 && d < 6.5 && Math.abs(dy) < 2.2 && tick >= (b._tsCombo || 0) && typeof botThrowWind === 'function') {
+      b._tsCombo = tick + 8;
+      if (Math.random() < (st === 'hunter' ? 0.12 : 0.07) + (t.inWeb ? 0.15 : 0) && botThrowWind(b, 89)) { b._macePh = 'dive'; b._maceCD = tick + 60; b._mpCD = tick + 100; b._tsCombo = tick + 90 + ((Math.random() * 50) | 0); b.windCD = 10; if (typeof rollDive === 'function') rollDive(b, t); }
+    }
+    if (st === 'trapper') {
+      b._webHum = 0;
+      if (d < 7 && d > 1.8 && b.onGround && tick >= (b._webAt || 0) && !b._macePh && typeof botPlace === 'function' && Math.random() < 0.06) {
+        if (botPlace(b, Math.floor(t.x), Math.floor(t.y), Math.floor(t.z), true)) { b._webAt = tick + 150; if (Math.random() < 0.5) dgLine(b, 'land'); }
+      }
+      const pi = b.inv.findIndex(i => i && i.k === 'pearl' && i.n > 0);
+      if (pi >= 0 && d > 14 && d < 30 && b.onGround && tick >= (b._pearlAt || 0) && Math.random() < 0.03) {
+        b._pearlAt = tick + 300; b.select(pi); aimAt(b, t.x, t.y + 1, t.z, true); b.pitch = clamp(b.pitch - 6 - d * 0.35, -89, 89); b.inv[pi].n--; if (b.inv[pi].n <= 0) b.inv[pi] = null; throwPearl(b); b._reslot = tick + 4;
+      }
+    }
+  } else if (st === 'demo') {
+    // kite at range, send carts
+    if (b.onGround && !b._macePh) {
+      if (d < 5.5) b.in = { f: -1, s: (tick >> 4) & 1 ? 1 : -1, jump: false }; else if (d > 13) b.in = { f: 1, s: 0, jump: false };
+      else b.in = { f: 0, s: (tick >> 5) & 1 ? 1 : -1, jump: false };
+    }
+    const need = hp < 10 ? 55 : 80;
+    if (d > 3.5 && d < 28 && tick >= (b._cartAt || 0)) {
+      b._cartAt = tick + need + ((Math.random() * 40) | 0);
+      launchCart(b, t, 0); if (hp < 12 || Math.random() < 0.35) { launchCart(b, t, 0.5); launchCart(b, t, -0.5); }
+      if (Math.random() < 0.5) dgLine(b, 'land');
+    }
+    if (b._reslot && tick >= b._reslot) { b._reslot = 0; b.select(b.ai.weaponSlot >= 0 ? b.ai.weaponSlot : 0); }
+  }
+  if (b._reslot && tick >= b._reslot) { b._reslot = 0; if (!b._macePh) b.select(b.ai.weaponSlot >= 0 ? b.ai.weaponSlot : 0); }
+};
+// ---------- everyone in the dungeon is a bit quicker ----------
+const _moveRelTS = moveRelative;
+moveRelative = function (e, strafe, forward, factor) { return _moveRelTS(e, strafe, forward, e._dg && !e.boss && DNG && e.onGround ? factor * (e._dg.spec.style === 'brawler' && e.health < 10 ? 1.22 : 1.08) : factor); };
+
+// ---------- dialogue, entrances, death ----------
+const _dealDamageTS = dealDamage;
+dealDamage = function (t, amt, src) {
+  const hpB = t.health + (t.absorption || 0), r = _dealDamageTS(t, amt, src);
+  if (DNG && game && !game.over) {
+    const ch = t._dg ? t : (src && src.att && src.att._dg ? src.att : null);
+    if (ch && !ch.dead && (t === player || t._dg)) {
+      const hpA = ch.health + (ch.absorption || 0);
+      if (tick >= (ch._sayCD || 0)) {
+        if (t === ch) { if (hpA < 20 * 0.5 && !ch._saidHalf) { ch._saidHalf = 1; dgLine(ch, 'half'); ch._sayCD = tick + 120; } else if (hpA < 6 && !ch._saidLow) { ch._saidLow = 1; dgLine(ch, 'low'); ch._sayCD = tick + 120; } else if (Math.random() < 0.18) { dgLine(ch, 'hit'); ch._sayCD = tick + 240; } }
+        else if (t === player && Math.random() < 0.22) { dgLine(ch, 'land'); ch._sayCD = tick + 240; }
+      }
+    }
+  }
+  return r;
+};
+const _dieTS = die;
+die = function (t, src) {
+  _dieTS(t, src);
+  if (!DNG || !t || !t._dg || t.isPlayer || !game) return;
+  burst(t.x, t.y + 1, t.z, 40, ['#ffffff', '#ffb04a', '#ff4a2a', '#222222'], 5, 1.2, 0.14, -0.5, 1); sfx('death', t.x, t.y, t.z, 0.8);
+  dgLine(t, 'die');
+};
+const _gameTickTS = gameTick;
+gameTick = function () {
+  const t0 = tick; _gameTickTS();
+  if (tick === t0 || !DNG || !game || game.over) return;
+  cartsTick();
+  for (const b of dgBots()) {
+    if (b.dead || b._dg.wait || b._dg.entered) continue;
+    b._dg.entered = true;
+    if (b._dg.ambush) { dgLine(b, 'intro'); burst(b.x, b.y + 0.5, b.z, 14, ['#222222', '#555555'], 1.5, 0.6, 0.1, 1); continue; }
+    if (b.boss) { setTimeout(() => { if (DNG && game && !game.over && !b.dead) dgLine(b, 'intro'); }, 3200); continue; }   // after the boss cutscene
+    const line = () => dgLine(b, 'intro');
+    const ok = typeof cutStart === 'function' && cutStart({ dur: 3.0, freeze: true, pose: poseBoss(b), caption: `${b.name.toUpperCase()}<br><span style="font-size:18px;font-weight:400;letter-spacing:2px;color:#ffc89a">${b._dg.spec.title}</span>`, done: line });
+    if (ok) { sfx(b._dg.spec.style === 'demo' ? 'boom' : 'death', b.x, b.y, b.z, 0.6); burst(b.x, b.y + 1, b.z, 30, b._dg.spec.style === 'demo' ? ['#ffcc66', '#ff8833', '#888888'] : ['#ff4a2a', '#ffb04a'], 3, 1, 0.12, 0, 1); } else line();
+  }
+};
+const _startGameTS = startGame;
+startGame = function (...a) { cartsClear(); if (TS.sayEl) TS.sayEl.style.opacity = '0'; return _startGameTS(...a); };
+G.startGame = startGame;
+const _toMenuTS = toMenu;
+toMenu = function () { cartsClear(); if (TS.sayEl) TS.sayEl.style.opacity = '0'; _toMenuTS(); };
 
 </script>
 </body></html>
