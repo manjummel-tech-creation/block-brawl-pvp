@@ -18848,6 +18848,30 @@ G.startGame = startGame;
   if (!sec.rows.some(x => x[0] === 'webStart')) sec.rows.push(['webStart', 'Start every match with 64 cobwebs', 'tg']);
 })();
 buildMenu();
+
+// ---------- dungeon hotbar: sword, mace, wind charges, golden apples, pearls, cobwebs, spear, axe, bow (everything else in the backpack) ----------
+function dgHotbar(m) {
+  if (!m.bag) m.bag = new Array(27).fill(null);
+  const pool = [...m.inv, ...m.bag].filter(Boolean);
+  const take = (pred, make) => {
+    let best = -1; pool.forEach((it, i) => { if (pred(it) && (best < 0 || (it.n || 0) > (pool[best].n || 0))) best = i; });
+    if (best >= 0) return pool.splice(best, 1)[0];
+    return make ? make() : null;
+  };
+  const sword = take(i => i.k === 'sword', () => ({ k: 'sword', tier: 'netherite', sharp: 3 })); if (sword) { sword.tier = 'netherite'; sword.sharp = Math.max(sword.sharp || 0, 3); }
+  const axe = take(i => i.k === 'axe', () => ({ k: 'axe', tier: 'netherite', sharp: 2 })); if (axe) { axe.tier = 'netherite'; axe.sharp = Math.max(axe.sharp || 0, 2); }
+  const pearl = take(i => i.k === 'pearl', () => ({ k: 'pearl', n: 16 })); if (pearl) pearl.n = Math.max(pearl.n || 0, 16);
+  const hot = [sword, take(i => i.k === 'mace', () => ({ k: 'mace' })), take(i => i.k === 'wind', () => ({ k: 'wind', n: 64 })), take(i => i.k === 'gapple'), pearl,
+    take(i => i.k === 'block' && i.id === B.WEB, () => ({ k: 'block', id: B.WEB, n: 64 })), take(i => i.k === 'spear', () => ({ k: 'spear' })), axe, take(i => i.k === 'bow', () => ({ k: 'bow', power: 1 }))];
+  for (let i = 0; i < m.inv.length; i++) m.inv[i] = hot[i] || null;
+  m.bag.fill(null); pool.slice(0, m.bag.length).forEach((it, i) => { m.bag[i] = it; });
+  m.arrows = Math.max(m.arrows || 0, 64); m.sel = 0;
+  m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
+  setHeldVisual(m);
+}
+const _startGameHB = startGame;
+startGame = function (...a) { _startGameHB(...a); if (game && typeof DNG !== 'undefined' && DNG && player) dgHotbar(player); };
+G.startGame = startGame;
 // ===== jzzv-awareness: bots don't know exactly where you are all the time =====
 // A bot only knows your position while it can SEE you (line of sight, in front of it, within ~50 blocks) or HEAR you (close by while you sprint/fight).
 // Once it loses you (you pearl away, duck behind a wall, break line of sight) it goes to where it last saw you, then sweeps around that area for a few seconds.
