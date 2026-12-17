@@ -48,44 +48,74 @@ function genDungeon(seed) {
     for (let s of [-1, 1]) { for (let k = 0; k < 7; k++) bx(1, 3, s * (3 + k), s * (3 + k), 24 + k * 0.4 | 0, 25 + (k * 0.5 | 0), OB); }   // curved horns
     for (let s of [-1, 1]) for (let k = 0; k < 14; k++) bx(0, 0, s * (12 + k), s * (12 + k), 12 + (k * 0.8 | 0), 24 - (k * 0.3 | 0), k % 3 === 0 ? OB : DS);   // wings against the wall
   }
-  for (let r = 0; r < DG.N; r++) {                                                // ...with five huge chambers carved out
-    const x0 = dgWall(r) + 1, x1 = dgWall(r + 1) - 1, cx = (x0 + x1) >> 1, boss = r === DG.N - 1;
+  const WA = B.WATER, LV = B.LAVA || B.OBSIDIAN, WB = B.WEB;
+  for (let r = 0; r < DG.N; r++) {                                                // ...with five huge chambers carved out, each with its own theme
+    const x0 = dgWall(r) + 1, x1 = dgWall(r + 1) - 1, boss = r === DG.N - 1, M = DG.MID;
     fill(x0, x1, G + 1, TOP, 2, WZ - 3, 0);
-    for (let x = x0; x <= x1; x++) for (let z = 2; z <= WZ - 3; z++) {            // floor: big 4x4 tiles, a nether-brick border and a red carpet between the gates
-      const tile = ((((x - x0) >> 2) + (z >> 2)) & 1) ? DS : CB;
-      rawSet(x, G, z, tile);
+    for (let x = x0; x <= x1; x++) for (let z = 2; z <= WZ - 3; z++) {            // floor: big tiles, a nether-brick border and a red carpet between the gates
+      rawSet(x, G, z, ((((x - x0) >> 2) + (z >> 2)) & 1) ? DS : CB);
       if (x === x0 || x === x1 || z === 2 || z === WZ - 3) rawSet(x, G, z, NB);
       if (!boss && z >= DG.GZ0 && z <= DG.GZ1) rawSet(x, G, z, (z === DG.GZ0 || z === DG.GZ1) ? NB : WR);
     }
-    if (boss) {                                                                    // ritual circle (obsidian rings + 8 spokes) and a raised dais with steps at the east end
-      const mx = x0 + 17, mz = DG.MID;
+    const pillar = (px, pz, banner) => {
+      fill(px - 1, px + 1, G + 1, TOP, pz - 1, pz + 1, DS);
+      fill(px - 2, px + 2, G + 1, G + 2, pz - 2, pz + 2, NB); fill(px - 2, px + 2, TOP - 1, TOP, pz - 2, pz + 2, DS);
+      for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) rawSet(px + dx, TOP - 1, pz + dz, GS);
+      if (banner) { const ib = pz < M ? 1 : -1; for (let y = TOP - 3; y >= G + 8; y--) { rawSet(px, y, pz + 2 * ib, WR); if (y >= G + 10) { rawSet(px - 1, y, pz + 2 * ib, WR); rawSet(px + 1, y, pz + 2 * ib, WR); } } }
+    };
+    const chand = (x, z, d) => { for (let y = TOP; y >= TOP - d; y--) rawSet(x, y, z, NB); const y = TOP - d - 1; for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) rawSet(x + dx, y, z + dz, GS); rawSet(x, y - 1, z, GS); };
+    const pit = (xa, xb, za, zb, id, rim) => { for (let x = xa - 1; x <= xb + 1; x++) for (let z = za - 1; z <= zb + 1; z++) { const edge = x < xa || x > xb || z < za || z > zb; rawSet(x, G, z, edge ? rim : id); } };
+    const arch = (px, z0, z1) => fill(px - 1, px + 1, TOP - 1, TOP, z0, z1, DS);
+    const studs = () => { for (const z of [10, 17, 27, 34]) { rawSet(x0 - 1, G + 7, z, GS); rawSet(x1 + 1, G + 7, z, GS); } };
+    studs();
+    if (r === 0) {                                                                 // I · THE CRYPT: knight statues, sarcophagi, webs, great pillars
+      for (const px of [x0 + 6, x0 + 14, x0 + 22, x0 + 30]) { for (const pz of [7, WZ - 8]) pillar(px, pz, true); arch(px, 7, WZ - 8); }
+      for (const x of [x0 + 10, x0 + 18, x0 + 26]) for (const z of [M - 8, M, M + 8]) chand(x, z, 7);
+      for (const x of [x0 + 10, x0 + 18, x0 + 26]) { knight(x, 1, 'sword'); knight(x, -1, 'shield'); }
+      for (const x of [x0 + 8, x0 + 16, x0 + 24, x0 + 32]) for (const z of [13, WZ - 14]) { fill(x - 1, x + 1, G + 1, G + 2, z - 1, z + 1, DS); fill(x - 1, x + 1, G + 3, G + 3, z - 1, z + 1, NB); }
+      for (const [x, z] of [[x0 + 2, 3], [x0 + 2, WZ - 4], [x1 - 2, 3], [x1 - 2, WZ - 4]]) for (let y = TOP - 1; y > TOP - 9; y--) { rawSet(x, y, z, WB); rawSet(x + (x < x0 + 5 ? 1 : -1), y, z, WB); }
+    } else if (r === 1) {                                                          // II · THE FLOODED HALL: two big pools, slim pillars, a statue pair in the middle
+      pit(x0 + 5, x1 - 5, 6, 14, WA, NB); pit(x0 + 5, x1 - 5, WZ - 15, WZ - 7, WA, NB);
+      for (const px of [x0 + 9, x0 + 18, x0 + 27]) { pillar(px, 5, false); pillar(px, WZ - 6, false); arch(px, 5, WZ - 6); }
+      for (const x of [x0 + 6, x0 + 14, x0 + 22, x0 + 30]) for (const z of [M - 4, M + 4]) chand(x, z, 11);
+      knight(x0 + 18, 1, 'shield'); knight(x0 + 18, -1, 'sword');
+      for (const x of [x0 + 11, x0 + 25]) for (const z of [17, 27]) { fill(x, x, G + 1, G + 3, z, z, DS); rawSet(x, G + 4, z, GS); }
+    } else if (r === 2) {                                                          // III · THE FORGE: lava channels, chimneys, braziers, red banners
+      pit(x0 + 4, x1 - 4, 8, 13, LV, OB); pit(x0 + 4, x1 - 4, WZ - 14, WZ - 9, LV, OB);
+      for (const [cx, cz] of [[x0 + 8, 5], [x0 + 28, 5], [x0 + 8, WZ - 6], [x0 + 28, WZ - 6]]) { fill(cx - 2, cx + 2, G + 1, TOP, cz - 2, cz + 2, NB); fill(cx - 1, cx + 1, G + 1, G + 4, cz - 1, cz + 1, 0); rawSet(cx, G + 1, cz, GS); }
+      for (const px of [x0 + 18]) { pillar(px, 16, true); pillar(px, WZ - 17, true); }
+      for (const x of [x0 + 12, x0 + 24]) for (const z of [M - 6, M + 6]) { chand(x, z, 5); }
+      for (const x of [x0 + 12, x0 + 18, x0 + 24]) for (const z of [M - 3, M + 3]) { fill(x, x, G + 1, G + 2, z, z, OB); rawSet(x, G + 3, z, GS); }
+      knight(x0 + 18, 1, 'sword'); knight(x0 + 18, -1, 'sword');
+    } else if (r === 3) {                                                          // IV · THE COLONNADE: a forest of pillars, low cover walls, webs
+      for (const px of [x0 + 5, x0 + 12, x0 + 19, x0 + 26, x0 + 33]) for (const pz of [6, 12, 32, 38]) pillar(px, pz, false);
+      for (const px of [x0 + 5, x0 + 12, x0 + 19, x0 + 26, x0 + 33]) { arch(px, 6, 12); arch(px, 32, 38); }
+      for (const x of [x0 + 9, x0 + 16, x0 + 23, x0 + 30]) for (const z of [9, 35]) { fill(x, x, G + 1, G + 2, z - 2, z + 2, DS); }
+      for (const x of [x0 + 9, x0 + 23]) for (const z of [15, 29]) { fill(x - 2, x + 2, G + 1, G + 2, z, z, NB); }
+      for (const x of [x0 + 9, x0 + 16, x0 + 23, x0 + 30]) for (const z of [M - 9, M + 9]) chand(x, z, 9);
+      for (const x of [x0 + 12, x0 + 19, x0 + 26]) for (let z = 17; z <= 27; z += 5) { rawSet(x, G + 2, z, WB); rawSet(x, G + 3, z, WB); }
+      knight(x0 + 4, 1, 'sword'); knight(x0 + 4, -1, 'shield'); knight(x0 + 34, 1, 'shield'); knight(x0 + 34, -1, 'sword');
+    } else {                                                                       // V · THE WARDEN'S THRONE: ritual circle, dais, colossus, and four high perches to dive from
+      const mx = x0 + 17;
       for (let x = x0; x <= x1; x++) for (let z = 2; z <= WZ - 3; z++) {
-        const d = Math.hypot(x - mx, z - mz), an = Math.atan2(z - mz, x - mx);
+        const d = Math.hypot(x - mx, z - M), an = Math.atan2(z - M, x - mx);
         if ((d > 12 && d < 13.2) || (d > 7.5 && d < 8.6) || (d < 14 && Math.abs(Math.sin(an * 4)) < 0.07 && d > 8.6)) rawSet(x, G, z, OB);
         else if (d < 7.5) rawSet(x, G, z, (Math.floor(d) % 2) ? WR : NB);
       }
-      for (let st = 0; st < 3; st++) fill(x1 - 14 + st * 3, x1, G + 1 + st * 0, G + 1 + st, DG.MID - 11, DG.MID + 11, NB);
-      fill(x1 - 5, x1, G + 1, G + 3, DG.MID - 11, DG.MID + 11, NB); fill(x1 - 5, x1 - 5, G + 3, G + 3, DG.MID - 11, DG.MID + 11, GS);
-    }
-    for (const px of [x0 + 6, x0 + 14, x0 + 22, x0 + 30]) {                       // great pillars along both sides, with capitals, banners and arch beams
-      for (const pz of [7, WZ - 8]) {
-        fill(px - 1, px + 1, G + 1, TOP, pz - 1, pz + 1, DS);
-        fill(px - 2, px + 2, G + 1, G + 2, pz - 2, pz + 2, NB); fill(px - 2, px + 2, TOP - 1, TOP, pz - 2, pz + 2, DS);
-        for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) rawSet(px + dx, TOP - 1, pz + dz, GS);
-        const ib = pz < DG.MID ? 1 : -1;                                           // banner hangs on the inner face
-        for (let y = TOP - 3; y >= G + 8; y--) { rawSet(px, y, pz + 2 * ib, WR); rawSet(px - 1, y, pz + 2 * ib, y < G + 10 ? 0 : WR); rawSet(px + 1, y, pz + 2 * ib, y < G + 10 ? 0 : WR); }
+      for (let st = 0; st < 3; st++) fill(x1 - 14 + st * 3, x1, G + 1, G + 1 + st, M - 11, M + 11, NB);
+      fill(x1 - 5, x1, G + 1, G + 3, M - 11, M + 11, NB); fill(x1 - 5, x1 - 5, G + 3, G + 3, M - 11, M + 11, GS);
+      for (const px of [x0 + 14, x0 + 22]) for (const pz of [14, WZ - 15]) pillar(px, pz, true);
+      for (const px of [x0 + 14, x0 + 22]) arch(px, 14, WZ - 15);
+      for (const [tx, tz] of [[x0 + 8, 7], [x0 + 8, WZ - 8], [x0 + 28, 7], [x0 + 28, WZ - 8]]) {     // perches: tower + platform + stairs (his dive spots)
+        const PH = G + 7;
+        fill(tx - 1, tx + 1, G + 1, PH - 1, tz - 1, tz + 1, OB); fill(tx - 3, tx + 3, PH, PH, tz - 3, tz + 3, NB); fill(tx - 3, tx + 3, PH + 1, PH + 1, tz - 3, tz - 3, 0);
+        for (const [ex, ez] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) { fill(tx + ex, tx + ex, PH + 1, PH + 3, tz + ez, tz + ez, DS); rawSet(tx + ex, PH + 4, tz + ez, GS); }
+        for (let i = 0; i < 7; i++) { const sx = tx + 4 + i; fill(sx, sx, G + 1, PH - i, tz, tz, NB); fill(sx, sx, G + 1, PH - i, tz + (tz < M ? 1 : -1), tz + (tz < M ? 1 : -1), NB); }
       }
-      fill(px - 1, px + 1, TOP - 1, TOP, 7, WZ - 8, DS);                          // arch beam across the room
-      for (let z = 12; z <= WZ - 13; z += 8) rawSet(px, TOP - 1, z, GS);
+      for (const x of [x0 + 11, x0 + 21, x0 + 31]) for (const z of [M - 6, M + 6]) if (Math.hypot(x - mx, z - M) > 8) chand(x, z, 13);
+      knight(x0 + 18, 1, 'sword'); knight(x0 + 18, -1, 'sword');
+      demonColossus(x1, M);
     }
-    for (const x of [x0 + 10, x0 + 18, x0 + 26]) for (const z of [DG.MID - 8, DG.MID, DG.MID + 8]) {   // chandeliers: chain + a cross of glowstone
-      for (let y = TOP; y >= TOP - 7; y--) rawSet(x, y, z, NB);
-      const y = TOP - 8; rawSet(x, y, z, GS); rawSet(x + 1, y, z, GS); rawSet(x - 1, y, z, GS); rawSet(x, y, z + 1, GS); rawSet(x, y, z - 1, GS); rawSet(x, y - 1, z, GS);
-    }
-    for (const x of [x0 + 10, x0 + 18, x0 + 26]) for (const z of [13, WZ - 14]) { fill(x, x, G + 1, G + 3, z, z, DS); rawSet(x, G + 4, z, GS); rawSet(x, G + 3, z + 1, NB); rawSet(x, G + 3, z - 1, NB); }   // braziers
-    for (const z of [10, 17, 27, 34]) { rawSet(x0 - 1, G + 7, z, GS); rawSet(x1 + 1, G + 7, z, GS); }      // glowing studs in the end walls
-    for (const x of (boss ? [x0 + 6, x0 + 30] : [x0 + 10, x0 + 18, x0 + 26])) { knight(x, 1, ((x + r) % 2) ? 'sword' : 'shield'); knight(x, -1, ((x + r) % 2) ? 'shield' : 'sword'); }   // giant knight statues in alcoves
-    if (boss) demonColossus(x1, DG.MID);
   }
   for (let k = 0; k <= DG.N; k++) {                                                // the gates: obsidian, a glowstone arch, a lintel (k = 0 is the sealed entrance)
     const gx = dgWall(k); if (k > 0 && k < DG.N) { /* openable */ }
@@ -104,13 +134,13 @@ ATMO.dungeon = { bg: 0x040104, fog: 0x0b0408, near: 6, far: 46, sky: false, tint
 })();
 
 const DG_SPECS = [
-  { room: 0, label: 'Grunt',   n: 3, skill: 0.30, aggro: 0.5,  armor: 'leather', prot: 0, tier: 'stone',   sharp: 0, gap: 1, totems: 0, names: ['Rotgut', 'Mudd', 'Skab'],
+  { room: 0, label: 'Grunt',   n: 1, skill: 0.30, aggro: 0.5,  armor: 'leather', prot: 0, tier: 'stone',   sharp: 0, gap: 1, totems: 0, names: ['Rotgut', 'Mudd', 'Skab'],
     extra: [] },
-  { room: 1, label: 'Soldier', n: 4, skill: 0.50, aggro: 0.65, armor: 'chain',   prot: 0, tier: 'iron',    sharp: 0, gap: 2, totems: 0, names: ['Cpl. Voss', 'Sgt. Harl', 'Pvt. Drell', 'Cpl. Brann'],
+  { room: 1, label: 'Soldier', n: 1, skill: 0.50, aggro: 0.65, armor: 'chain',   prot: 0, tier: 'iron',    sharp: 0, gap: 2, totems: 0, names: ['Cpl. Voss', 'Sgt. Harl', 'Pvt. Drell', 'Cpl. Brann'],
     extra: [{ k: 'pearl', n: 1 }], shield: true },
-  { room: 2, label: 'Knight',  n: 4, skill: 0.70, aggro: 0.75, armor: 'iron',    prot: 1, tier: 'diamond', sharp: 1, gap: 3, totems: 1, names: ['Sir Aldric', 'Sir Maren', 'Sir Toll', 'Sir Edrik'],
+  { room: 2, label: 'Knight',  n: 1, skill: 0.70, aggro: 0.75, armor: 'iron',    prot: 1, tier: 'diamond', sharp: 1, gap: 3, totems: 1, names: ['Sir Aldric', 'Sir Maren', 'Sir Toll', 'Sir Edrik'],
     extra: [{ k: 'axe', tier: 'diamond', sharp: 1 }, { k: 'pearl', n: 2 }, { k: 'wind', n: 3 }], shield: true },
-  { room: 3, label: 'Elite',   n: 5, skill: 0.90, aggro: 0.9,  armor: 'diamond', prot: 3, tier: 'diamond', sharp: 3, gap: 4, totems: 1, names: ['Kage', 'Nyx', 'Vesper', 'Ronin', 'Cipher'],
+  { room: 3, label: 'Elite',   n: 1, skill: 0.90, aggro: 0.9,  armor: 'diamond', prot: 3, tier: 'diamond', sharp: 3, gap: 4, totems: 1, names: ['Kage', 'Nyx', 'Vesper', 'Ronin', 'Cipher'],
     extra: [{ k: 'mace' }, { k: 'wind', n: 6 }, { k: 'pearl', n: 3 }, { k: 'axe', tier: 'diamond', sharp: 2 }], shield: true },
   // the boss: a duel. Not a sponge: normal-ish armour and health, but it fights like the best player in the game (sword, mace + wind charges, pearls, shield, totems)
   { room: 4, label: 'THE WARDEN', n: 1, boss: true, skill: 1, aggro: 1, armor: 'netherite', prot: 2, tier: 'netherite', sharp: 3, gap: 4, totems: 3, shield: true,
@@ -179,7 +209,7 @@ startGame = function (...a) {
       const x0 = dgWall(sp.room) + 1;
       if (sp.boss) spawnPoint(b, [dgWall(sp.room + 1) - 4, G + 1, DG.MID + 0.5]);
       else for (let t = 0; t < 60; t++) {
-        const x = x0 + 12 + Math.random() * 22, z = 11 + Math.random() * 23;
+        const x = x0 + 12 + Math.random() * 22, z = (sp.room === 1 || sp.room === 2) ? 17 + Math.random() * 11 : 11 + Math.random() * 23;
         let clear = true; for (const [ox, oz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (getB(Math.floor(x) + ox, G + 1, Math.floor(z) + oz)) clear = false;
         if (!clear) continue;
         if (sp.room === 0 && Math.hypot(x - 4.5, z - DG.MID) < 14) continue;
@@ -191,7 +221,7 @@ startGame = function (...a) {
   }
   spawnPoint(player, [4.5, G + 1, DG.MID + 0.5]); player.yaw = player.pyaw = -90; player.pitch = 0;
   dgAtmosphere();
-  feed('DUNGEON: beat every trial to open the next gate. Five trials. Then THE WARDEN.', '#ff6a4a');
+  feed('DUNGEON: five duels, one opponent at a time. Win to open the next gate.', '#ff6a4a');
   centerMsg('TRIAL I', 'THE GRUNTS');
   setTimeout(() => { if (game && !game.over && DNG) centerMsg('', ''); }, 2200);
 };

@@ -86,12 +86,12 @@ function poseDungeonIntro() {
 }
 function poseGate(k) {
   const gx = dgWall(k), eye = cutEye(player);
-  const vx = gx - 8.5, vy = 6.2, vz = 8.2;                                              // a spot in front of the gate, off to the side and up
+  const vx = gx - 10, vy = 9, vz = DG.MID - 6;                                              // a spot in front of the gate, off to the side and up
   return u => {
     let a;
     if (u < 0.22) a = cutEase(u / 0.22); else if (u > 0.8) a = 1 - cutEase((u - 0.8) / 0.2); else a = 1;
     const sh = (u > 0.3 && u < 0.7) ? Math.sin(performance.now() / 25) * 0.04 : 0;
-    return { x: cutLerp(eye.x, vx, a), y: cutLerp(eye.y, vy, a) + sh, z: cutLerp(eye.z, vz, a), lx: cutLerp(eye.x + Math.sin(-player.yaw * DEG) * 5, gx, a), ly: cutLerp(eye.y, 5.2, a), lz: cutLerp(eye.z + Math.cos(player.yaw * DEG) * 5, 12, a), fov: cutLerp(CFG.fov, 58, a) };
+    return { x: cutLerp(eye.x, vx, a), y: cutLerp(eye.y, vy, a) + sh, z: cutLerp(eye.z, vz, a), lx: cutLerp(eye.x + Math.sin(-player.yaw * DEG) * 5, gx, a), ly: cutLerp(eye.y, 7, a), lz: cutLerp(eye.z + Math.cos(player.yaw * DEG) * 5, DG.MID, a), fov: cutLerp(CFG.fov, 58, a) };
   };
 }
 function poseBoss(b) {
