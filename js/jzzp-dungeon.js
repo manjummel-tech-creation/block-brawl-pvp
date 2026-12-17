@@ -275,9 +275,19 @@ setB = function (x, y, z, id) {
 // the ambusher leaps off its ledge: mace out, steered onto you by the normal mace-dive logic
 function dgAmbush(b) {
   const mi = b.inv.findIndex(i => i && i.k === 'mace'); if (mi < 0) return;
-  const dx = player.x - b.x, dz = player.z - b.z, d = Math.hypot(dx, dz) || 1;
-  b.vx = dx / d * 0.16; b.vz = dz / d * 0.16; b.vy = 0.3; b.onGround = false; b._macePh = 'dive'; b._diveMiss = null; holdSlot(b, mi);
-  sfx('swing', b.x, b.y, b.z, 0.9); burst(b.x, b.y + 1, b.z, 6, ['#444444', '#777777'], 1, 0.4, 0.1, 4);
+  const T = 15, px = player.x + (player.vx || 0) * T, pz = player.z + (player.vz || 0) * T;                  // where you'll be when he lands
+  const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz) || 1, sp = Math.min(0.34, d / T);
+  b.x += dx / d * 1.3; b.z += dz / d * 1.3; b.vx = dx / d * sp; b.vz = dz / d * sp; b.vy = 0.12; b.onGround = false; b._macePh = 'dive'; b._diveMiss = null; b._ambushAt = tick; holdSlot(b, mi);
+  sfx('swing', b.x, b.y, b.z, 0.9); burst(b.x, b.y + 1, b.z, 8, ['#444444', '#777777'], 1, 0.4, 0.1, 4);
+}
+// ambushers are patient: they watch the gate and leap when your predicted position is right under the niche
+function dgAmbushWatch() {
+  for (const b of dgBots()) {
+    if (!b._dg.ambush || !b._dg.wait || b.dead || player.dead) continue;
+    const gx = dgWall(b._dg.room), T = 15, px = player.x + (player.vx || 0) * T, inGate = player.z >= DG.GZ0 - 1 && player.z <= DG.GZ1 + 1;
+    const spotted = player.pitch > 28 && player.x > gx - 7 && player.x < gx + 4 && inGate;               // you're looking right at him: no point waiting
+    if (inGate && player.y < 9 && ((px > gx + 0.6 && px < gx + 3.2 && player.x > gx - 5.5 && player.x < gx + 3) || spotted || player.x > gx + 0.4)) { b._dg.wait = false; dgAmbush(b); b._dg.sprung = true; }
+  }
 }
 
 // ---------- gates ----------
@@ -305,12 +315,12 @@ const _gameTickDG = gameTick;
 gameTick = function () {
   const t0 = tick; _gameTickDG();
   if (tick === t0 || !DNG || !game || game.over) return;
-  dgGateTick();
+  dgGateTick(); dgAmbushWatch();
   // wake the waiting groups when you walk into their chamber (or hit them)
   for (const b of dgBots()) {
     if (!b._dg.wait || b.dead) continue;
     const inRoom = !player.dead && player.x > dgWall(b._dg.room) + (b.boss ? 3.5 : 0.3);
-    if (inRoom || b.dmgTaken > 0) {
+    if ((inRoom && !b._dg.ambush) || b.dmgTaken > 0) {
       b._dg.wait = false;
       if (b._dg.ambush) dgAmbush(b);
       if (b.boss) { dgSealGate(b._dg.room); sfx('death', b.x, b.y, b.z); }

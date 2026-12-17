@@ -45,8 +45,15 @@ function launchCart(b, t, spread) {
   g.position.set(c.x, c.y, c.z); scene.add(g); TS.carts.push(c);
   sfx('swing', b.x, b.y, b.z, 0.8); burst(c.x, c.y + 0.6, c.z, 6, ['#ffcc66', '#ff8833'], 1.2, 0.4, 0.08, 1);
 }
-function cartDetonate(c) { scene.remove(c.g); TS.carts.splice(TS.carts.indexOf(c), 1); explode(c.x, c.y + 0.5, c.z, c.rev ? player : c.owner, 4.6);
-  if (c.rev && c.owner && !c.owner.dead && Math.hypot(c.owner.x - c.x, c.owner.z - c.z) < 4.6) { hurt(c.owner, 9, { kind: 'explosion', att: player, bypass: true }); dgLine(c.owner, 'hit'); } }
+function cartDetonate(c) {
+  scene.remove(c.g); TS.carts.splice(TS.carts.indexOf(c), 1);
+  if (!c.rev && !player.dead) {                                                     // the blast goes straight through armour: up to 18 damage point-blank (hit before the normal blast so i-frames don't eat it)
+    const d = Math.hypot(player.x - c.x, player.y + 0.9 - (c.y + 0.5), player.z - c.z);
+    if (d < 5.2) { player.invul = 0; hurt(player, 7 + 14 * (1 - d / 5.2), { kind: 'explosion', att: c.owner, bypass: true }); knockback(player, 1.3, player.x - c.x, player.z - c.z); }
+  }
+  explode(c.x, c.y + 0.5, c.z, c.rev ? player : c.owner, 5.2);
+  if (c.rev && c.owner && !c.owner.dead && Math.hypot(c.owner.x - c.x, c.owner.z - c.z) < 5.2) { hurt(c.owner, 9, { kind: 'explosion', att: player, bypass: true }); dgLine(c.owner, 'hit'); }
+}
 function cartsClear() { for (const c of TS.carts) scene.remove(c.g); TS.carts.length = 0; }
 function cartsTick() {
   for (const c of TS.carts.slice()) {
@@ -85,6 +92,11 @@ botTick = function (b) {
   _botTickTS(b);
   if (!DNG || !b._dg || b.boss || b._dg.wait || b.dead || !game || game.over || game.countdown > 0 || (typeof CUT !== 'undefined' && CUT.on)) return;
   const t = b.ai && b.ai.t; if (!t || t.dead || b.inWeb || (b.stunT || 0) > tick || b.gliding) return;
+  if (b._macePh === 'dive' && !b.onGround && b.y > t.y + 1.5) {                       // in the air: lead the target and close in fast
+    const h = b.y - t.y, tr = Math.max(3, Math.sqrt(2 * h / 0.08)), lx = t.x + (t.vx || 0) * tr, lz = t.z + (t.vz || 0) * tr, ld = Math.hypot(lx - b.x, lz - b.z) || 1, sp = Math.min(0.45, ld / tr + 0.05);
+    aimAt(b, lx, t.y + 1, lz, true); b.in = { f: ld > 0.5 ? 1 : 0, s: 0, jump: false }; b.sprinting = true; b._tsSp = sp;
+    if (b.vy < 0 && Math.hypot(t.x - b.x, t.z - b.z) < 2 && h < 4 && !b._smash) { b._smash = 1; swing(b); attack(b, t, 2.6); b._macePh = 'done'; }
+  } else if (b.onGround) b._smash = 0;
   const dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz), dy = t.y - b.y, st = b._dg.spec.style, hp = b.health + b.absorption, hasWind = b.inv.some(i => i && i.k === 'wind' && i.n > 0), hasMace = b.inv.some(i => i && i.k === 'mace');
   if (st === 'brawler') {
     if (d < 3.4 && b.onGround && tick >= (b._jc || 0) && !b._macePh) { b.in = Object.assign({}, b.in || {}, { f: 1, jump: true }); b._jc = tick + 12 + ((Math.random() * 8) | 0); }
@@ -92,7 +104,7 @@ botTick = function (b) {
   } else if (st === 'hunter' || st === 'trapper') {
     if (hasMace && hasWind && !b._macePh && b.onGround && hp >= 7 && d > 1.5 && d < 6.5 && Math.abs(dy) < 2.2 && tick >= (b._tsCombo || 0) && typeof botThrowWind === 'function') {
       b._tsCombo = tick + 8;
-      if (Math.random() < (st === 'hunter' ? 0.12 : 0.07) + (t.inWeb ? 0.15 : 0) && botThrowWind(b, 89)) { b._macePh = 'dive'; b._maceCD = tick + 60; b._mpCD = tick + 100; b._tsCombo = tick + 90 + ((Math.random() * 50) | 0); b.windCD = 10; if (typeof rollDive === 'function') rollDive(b, t); }
+      if (Math.random() < (st === 'hunter' ? 0.12 : 0.07) + (t.inWeb ? 0.15 : 0) + (tick - (b._ambushAt || -999) < 220 ? 0.3 : 0) && botThrowWind(b, 89)) { b._macePh = 'dive'; b._maceCD = tick + 60; b._mpCD = tick + 100; b._tsCombo = tick + 90 + ((Math.random() * 50) | 0); b.windCD = 10; if (typeof rollDive === 'function') rollDive(b, t); }
     }
     if (st === 'trapper') {
       b._webHum = 0;
@@ -122,7 +134,10 @@ botTick = function (b) {
 };
 // ---------- everyone in the dungeon is a bit quicker ----------
 const _moveRelTS = moveRelative;
-moveRelative = function (e, strafe, forward, factor) { return _moveRelTS(e, strafe, forward, e._dg && !e.boss && DNG && e.onGround ? factor * (e._dg.spec.style === 'brawler' && e.health < 10 ? 1.22 : 1.08) : factor); };
+moveRelative = function (e, strafe, forward, factor) {
+  if (e._dg && !e.boss && DNG) { if (e._macePh === 'dive' && !e.onGround) { e.vy = Math.max(e.vy - 0.02, -1.1); factor *= 1.8; } else if (e.onGround) factor *= e._dg.spec.style === 'brawler' && e.health < 10 ? 1.22 : 1.08; }
+  return _moveRelTS(e, strafe, forward, factor);
+};
 
 // ---------- dialogue, entrances, death ----------
 const _dealDamageTS = dealDamage;
