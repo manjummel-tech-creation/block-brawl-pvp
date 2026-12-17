@@ -18547,7 +18547,7 @@ botTick = function (b) {
 // ===== jzzt-trialstyles: every dungeon champion has its own fight style, voice and entrance =====
 //  Rotgut (Brawler)    : relentless sprint + jump-crit spam, goes berserk (faster) at half health.
 //  Voss (Hunter)       : waits above the gate, mace-dives you, then keeps wind-charge + mace combos coming.
-//  Dyna (Demolitionist): kites at range and sends TNT MINECARTS rolling at you. HIT A CART to knock it back at Dyna.
+//  Dyna (Demolitionist): kites at range, lays rail + a TNT MINECART on your path, then shoots it with an arrow when you're next to it. Shoot a cart yourself from range, or hit it with your sword to defuse it. Stepping on one sets it off.
 //  Kage (Trapper)      : ambush from above, then webs your feet and pounces (in a cobweb you take double damage from everyone).
 //  The Warden          : see jzzs-wardenai.js.
 // Plus: speech bubbles (intro / taunts / death), entrance cutscenes, death bursts, and everyone is a bit faster.
@@ -18579,54 +18579,67 @@ function dgLine(b, key, chance) {
 }
 setInterval(() => { if (TS.sayEl && TS.sayEl.style.opacity === '1' && performance.now() > TS.sayT) TS.sayEl.style.opacity = '0'; }, 250);
 
-// ---------- TNT minecarts ----------
-const cartBody = new THREE.MeshLambertMaterial({ color: 0x3a3a42 }), cartBand = new THREE.MeshLambertMaterial({ color: 0xf0f0f0 });
-function launchCart(b, t, spread) {
-  const dx = t.x - b.x, dz = t.z - b.z, d = Math.hypot(dx, dz) || 1, a = Math.atan2(dz, dx) + (spread || 0), sp = 0.32;
-  const g = new THREE.Group(), tm = new THREE.MeshLambertMaterial({ color: 0xc02020 });
-  const bd = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.4, 1.3), cartBody); bd.position.y = 0.25; g.add(bd);
-  const tn = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.56, 0.76), tm); tn.position.y = 0.74; g.add(tn);
-  const bn = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.16, 0.8), cartBand); bn.position.y = 0.74; g.add(bn);
-  const c = { x: b.x + Math.cos(a) * 1.4, y: b.y + 0.1, z: b.z + Math.sin(a) * 1.4, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, fuse: 110, owner: b, rev: false, g, tm };
-  g.position.set(c.x, c.y, c.z); scene.add(g); TS.carts.push(c);
-  sfx('swing', b.x, b.y, b.z, 0.8); burst(c.x, c.y + 0.6, c.z, 6, ['#ffcc66', '#ff8833'], 1.2, 0.4, 0.08, 1);
+// ---------- TNT minecarts: the real way. Place a rail, place a TNT minecart on it, then shoot it with an arrow when you're next to it. ----------
+const railMat = new THREE.MeshLambertMaterial({ color: 0x8a8a92 }), tieMat = new THREE.MeshLambertMaterial({ color: 0x6a4a2a }), cartBody = new THREE.MeshLambertMaterial({ color: 0x3a3a42 }), cartBand = new THREE.MeshLambertMaterial({ color: 0xf0f0f0 });
+function tsFloorY(x, z, y0) { for (let y = Math.floor(y0) + 2; y > y0 - 6; y--) if (isSolid(getB(Math.floor(x), y - 1, Math.floor(z))) && !isSolid(getB(Math.floor(x), y, Math.floor(z)))) return y; return null; }
+function placeCart(b, x, z, y0) {
+  const y = tsFloorY(x, z, y0); if (y === null) return false;
+  const g = new THREE.Group(), tm = new THREE.MeshLambertMaterial({ color: 0xc02020 }), rot = Math.random() < 0.5 ? 0 : Math.PI / 2;
+  for (const sx of [-0.38, 0.38]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 3.2), railMat); r.position.set(sx, 0.04, 0); g.add(r); }
+  for (let k = -1.4; k <= 1.41; k += 0.7) { const t = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 0.14), tieMat); t.position.set(0, 0.025, k); g.add(t); }
+  const bd = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.4, 1.3), cartBody); bd.position.y = 0.32; g.add(bd);
+  const tn = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.56, 0.76), tm); tn.position.y = 0.8; g.add(tn);
+  const bn = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.16, 0.8), cartBand); bn.position.y = 0.8; g.add(bn);
+  g.rotation.y = rot; g.position.set(x, y, z); scene.add(g);
+  const c = { x, y, z, owner: b, age: 0, g, tm };
+  TS.carts.push(c); sfx('place', x, y, z, 0.9); burst(x, y + 0.5, z, 8, ['#888888', '#c8a060'], 1.2, 0.4, 0.08, 1);
+  return true;
 }
 function cartDetonate(c) {
+  if (TS.carts.indexOf(c) < 0) return;
   scene.remove(c.g); TS.carts.splice(TS.carts.indexOf(c), 1);
-  if (!c.rev && !player.dead) {                                                     // the blast goes straight through armour: up to 18 damage point-blank (hit before the normal blast so i-frames don't eat it)
+  if (!player.dead) {                                                               // the blast goes straight through armour: up to ~21 damage point-blank (hit before the normal blast so i-frames don't eat it)
     const d = Math.hypot(player.x - c.x, player.y + 0.9 - (c.y + 0.5), player.z - c.z);
-    if (d < 5.2) { player.invul = 0; hurt(player, 7 + 14 * (1 - d / 5.2), { kind: 'explosion', att: c.owner, bypass: true }); knockback(player, 1.3, player.x - c.x, player.z - c.z); }
+    if (d < 5.2) { player.invul = 0; hurt(player, 6 + 11 * (1 - d / 5.2), { kind: 'explosion', att: c.owner, bypass: true }); knockback(player, 1.3, player.x - c.x, player.z - c.z); }
   }
-  explode(c.x, c.y + 0.5, c.z, c.rev ? player : c.owner, 5.2);
-  if (c.rev && c.owner && !c.owner.dead && Math.hypot(c.owner.x - c.x, c.owner.z - c.z) < 5.2) { hurt(c.owner, 9, { kind: 'explosion', att: player, bypass: true }); dgLine(c.owner, 'hit'); }
+  explode(c.x, c.y + 0.5, c.z, c.owner, 5.2);
+  for (const o of TS.carts.slice()) if (Math.hypot(o.x - c.x, o.z - c.z) < 5.5) setTimeout(() => { if (DNG && game && !game.over) cartDetonate(o); }, 120);   // chain reaction
 }
 function cartsClear() { for (const c of TS.carts) scene.remove(c.g); TS.carts.length = 0; }
 function cartsTick() {
   for (const c of TS.carts.slice()) {
-    c.fuse--;
-    const tg = c.rev ? c.owner : player, dx = tg.x - c.x, dz = tg.z - c.z, d = Math.hypot(dx, dz) || 1, sp = c.rev ? 0.5 : 0.32;
-    const k = c.rev ? 0.25 : 0.07; c.vx += (dx / d * sp - c.vx) * k; c.vz += (dz / d * sp - c.vz) * k;      // it steers a little toward its target
-    const m = Math.hypot(c.vx, c.vz) || 1; c.vx = c.vx / m * sp; c.vz = c.vz / m * sp;
-    const nx = c.x + c.vx, nz = c.z + c.vz;
-    if (isSolid(getB(nx, c.y + 0.2, nz))) { if (!isSolid(getB(nx, c.y + 1.2, nz)) && !isSolid(getB(nx, c.y + 2.2, nz))) { c.y += 1; c.x = nx; c.z = nz; } else { cartDetonate(c); continue; } } else { c.x = nx; c.z = nz; }
-    if (!isSolid(getB(c.x, c.y - 0.1, c.z))) c.y -= 0.3;
-    c.g.position.set(c.x, c.y, c.z); c.g.rotation.y = Math.atan2(c.vx, c.vz);
-    c.tm.color.setHex(c.fuse < 40 && (c.fuse >> 2) % 2 ? 0xffffff : 0xc02020);
-    if (tick % 2 === 0) burst(c.x, c.y + 1.1, c.z, 1, ['#ffcc66', '#ff8833', '#888888'], 0.6, 0.4, 0.05, 1);
-    const victims = c.rev ? [c.owner] : [player];
-    let near = false; for (const v of victims) if (v && !v.dead && Math.hypot(v.x - c.x, v.z - c.z) < 1.7 && Math.abs(v.y - c.y) < 2) near = true;
-    if (near || c.fuse <= 0) cartDetonate(c);
+    c.age++;
+    const flash = c.age > 480 ? (c.age >> 2) % 2 : (c.age > 330 ? (c.age >> 3) % 2 : 0);
+    c.tm.color.setHex(flash ? 0xffffff : 0xc02020);
+    if (c.age > 560) { cartDetonate(c); continue; }                                    // it just goes off eventually
+    if (!player.dead && Math.hypot(player.x - c.x, player.z - c.z) < 1.1 && Math.abs(player.y - c.y) < 1.6) cartDetonate(c);   // stepping on it sets it off
+    else if (tick % 4 === 0) burst(c.x, c.y + 1.2, c.z, 1, ['#ffcc66', '#ff8833'], 0.5, 0.35, 0.04, 1);
   }
 }
-// hitting a cart knocks it back at its owner
+// Dyna shoots a cart with an arrow
+function dynaShoot(b, c) {
+  const sx = b.x, sy = b.y + b.eyeH - 0.1, sz = b.z, tx = c.x, ty = c.y + 0.6, tz = c.z, dx = tx - sx, dy = ty - sy, dz = tz - sz, d = Math.hypot(dx, dy, dz) || 1, v = 3;
+  const a = { x: sx, y: sy, z: sz, vx: dx / d * v, vy: dy / d * v + 0.03 * d / v, vz: dz / d * v, shooter: b, crit: true, base: 2, inGround: false, life: 200, age: 0, ts: true };
+  a.mesh = new THREE.Mesh(arrowGeo, arrowCritMat); scene.add(a.mesh); a.px = a.x; a.py = a.y; a.pz = a.z; arrows.push(a);
+  b.swingT = 6; sfx('bow', b.x, b.y, b.z);
+}
+// any arrow that flies through a cart sets it off (so you can shoot them from a distance too)
+const _tickArrowTS = tickArrow;
+tickArrow = function (a) {
+  if (TS.carts.length && !a.inGround && !a.dead) {
+    const sp = Math.hypot(a.vx, a.vy, a.vz) || 1, dx = a.vx / sp, dy = a.vy / sp, dz = a.vz / sp;
+    for (const c of TS.carts.slice()) { const t = rayBox(a.x, a.y, a.z, dx, dy, dz, [c.x - 0.8, c.y, c.z - 0.8, c.x + 0.8, c.y + 1.2, c.z + 0.8]); if (t >= 0 && t <= sp + 0.3) { a.dead = true; cartDetonate(c); return; } }
+  }
+  return _tickArrowTS(a);
+};
+// hitting a cart with your sword defuses it
 const _playerControlTS = playerControl;
 playerControl = function (p) {
   if (TS.carts.length && typeof clickQ !== 'undefined' && clickQ > 0 && !p.dead && p === player) {
     const d = p.look(), ex = p.x, ey = p.y + p.eyeH, ez = p.z;
     for (const c of TS.carts) {
-      if (c.rev) continue;
       const t = rayBox(ex, ey, ez, d[0], d[1], d[2], [c.x - 0.7, c.y, c.z - 0.8, c.x + 0.7, c.y + 1.2, c.z + 0.8]);
-      if (t >= 0 && t <= 4.2) { c.rev = true; c.fuse = Math.max(c.fuse, 80); sfx('hit', c.x, c.y, c.z); burst(c.x, c.y + 0.8, c.z, 10, ['#ffffff', '#ffcc66'], 2, 0.5, 0.1, 2); feed('You sent the TNT cart back!', '#ffd23a'); break; }
+      if (t >= 0 && t <= 4.2) { scene.remove(c.g); TS.carts.splice(TS.carts.indexOf(c), 1); sfx('hit', c.x, c.y, c.z); burst(c.x, c.y + 0.8, c.z, 12, ['#ffffff', '#888888'], 2, 0.5, 0.1, 2); feed('You defused the TNT cart!', '#ffd23a'); break; }
     }
   }
   return _playerControlTS(p);
@@ -18663,16 +18676,22 @@ botTick = function (b) {
       }
     }
   } else if (st === 'demo') {
-    // kite at range, send carts
+    // kite at range, lay rail + TNT carts on your path, then shoot them when you get close
     if (b.onGround && !b._macePh) {
-      if (d < 5.5) b.in = { f: -1, s: (tick >> 4) & 1 ? 1 : -1, jump: false }; else if (d > 13) b.in = { f: 1, s: 0, jump: false };
+      if (d < 5.5) b.in = { f: -1, s: (tick >> 4) & 1 ? 1 : -1, jump: false }; else if (d > 14) b.in = { f: 1, s: 0, jump: false };
       else b.in = { f: 0, s: (tick >> 5) & 1 ? 1 : -1, jump: false };
     }
-    const need = hp < 10 ? 55 : 80;
-    if (d > 3.5 && d < 28 && tick >= (b._cartAt || 0)) {
-      b._cartAt = tick + need + ((Math.random() * 40) | 0);
-      launchCart(b, t, 0); if (hp < 12 || Math.random() < 0.35) { launchCart(b, t, 0.5); launchCart(b, t, -0.5); }
-      if (Math.random() < 0.5) dgLine(b, 'land');
+    const mine = TS.carts.filter(c => c.owner === b);
+    if (mine.length < (hp < 10 ? 4 : 3) && d > 4 && d < 26 && tick >= (b._cartAt || 0) && b.onGround) {
+      const lead = 22, px = t.x + (t.vx || 0) * lead, pz = t.z + (t.vz || 0) * lead, jx = (Math.random() - 0.5) * 3, jz = (Math.random() - 0.5) * 3;
+      if (placeCart(b, px + jx, pz + jz, t.y)) { b._cartAt = tick + (hp < 10 ? 45 : 70) + ((Math.random() * 40) | 0); swing(b); if (Math.random() < 0.4) dgLine(b, 'land'); }
+      else b._cartAt = tick + 15;
+    }
+    if (tick >= (b._shootAt || 0)) {
+      for (const c of mine) {
+        const cd = Math.hypot(t.x - c.x, t.z - c.z), approaching = cd < Math.hypot(t.x - (t.vx || 0) * 3 - c.x, t.z - (t.vz || 0) * 3 - c.z);
+        if (cd < 3.8 && Math.abs(t.y - c.y) < 2.5 && (approaching || cd < 2.2) && Math.hypot(c.x - b.x, c.z - b.z) < 32) { dynaShoot(b, c); b._shootAt = tick + 14; break; }
+      }
     }
     if (b._reslot && tick >= b._reslot) { b._reslot = 0; b.select(b.ai.weaponSlot >= 0 ? b.ai.weaponSlot : 0); }
   }
@@ -18764,6 +18783,11 @@ playerControl = function (p) {
   }
   return _playerControlXP(p);
 };
+function giveWebStacks(m, stacks) {
+  if (!m.bag) m.bag = new Array(27).fill(null);
+  for (let s = 0; s < stacks; s++) { const i = m.inv.findIndex(x => !x); if (i >= 0) m.inv[i] = { k: 'block', id: B.WEB, n: 64 }; else { const j = m.bag.findIndex(x => !x); if (j >= 0) m.bag[j] = { k: 'block', id: B.WEB, n: 64 }; } }
+  m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
+}
 function giveXPStacks(m, stacks) {
   if (!m.bag) m.bag = new Array(27).fill(null);
   for (let s = 0; s < stacks; s++) {
@@ -18777,7 +18801,7 @@ function giveXPStacks(m, stacks) {
 const _startGameXP = startGame;
 startGame = function (...a) {
   _startGameXP(...a);
-  if (game && typeof DNG !== 'undefined' && DNG && player) { giveXPStacks(player, 2); feed("You got 2 stacks of Bottles o' Enchanting: right-click one to repair your armour.", '#9aff5a'); }
+  if (game && typeof DNG !== 'undefined' && DNG && player) { giveXPStacks(player, 2); giveWebStacks(player, 3); feed("You got 2 stacks of Bottles o' Enchanting (repair armour) and 3 stacks of cobweb.", '#9aff5a'); }
 };
 G.startGame = startGame;
 

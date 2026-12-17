@@ -26,6 +26,11 @@ playerControl = function (p) {
   }
   return _playerControlXP(p);
 };
+function giveWebStacks(m, stacks) {
+  if (!m.bag) m.bag = new Array(27).fill(null);
+  for (let s = 0; s < stacks; s++) { const i = m.inv.findIndex(x => !x); if (i >= 0) m.inv[i] = { k: 'block', id: B.WEB, n: 64 }; else { const j = m.bag.findIndex(x => !x); if (j >= 0) m.bag[j] = { k: 'block', id: B.WEB, n: 64 }; } }
+  m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
+}
 function giveXPStacks(m, stacks) {
   if (!m.bag) m.bag = new Array(27).fill(null);
   for (let s = 0; s < stacks; s++) {
@@ -39,6 +44,6 @@ function giveXPStacks(m, stacks) {
 const _startGameXP = startGame;
 startGame = function (...a) {
   _startGameXP(...a);
-  if (game && typeof DNG !== 'undefined' && DNG && player) { giveXPStacks(player, 2); feed("You got 2 stacks of Bottles o' Enchanting: right-click one to repair your armour.", '#9aff5a'); }
+  if (game && typeof DNG !== 'undefined' && DNG && player) { giveXPStacks(player, 2); giveWebStacks(player, 3); feed("You got 2 stacks of Bottles o' Enchanting (repair armour) and 3 stacks of cobweb.", '#9aff5a'); }
 };
 G.startGame = startGame;
