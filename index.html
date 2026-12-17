@@ -17608,14 +17608,14 @@ G.startGame = startGame;
 })();
 buildMenu();
 // ===== jzzl-sky: a more detailed sky that gets dark at times =====
-// A slow day/night cycle (about 9 minutes for a full day, and every match starts at a random time of day, usually daytime):
+// A slow day/night cycle (about 5 minutes for a full day, with a little clock at the top, and every match starts at a random time of day, usually daytime):
 //   day -> sunset (orange glow low on the horizon, purple above) -> night (deep blue, ~1200 twinkling stars, a cratered moon with a glow,
 //   dark grey-blue clouds, dimmer cooler light, the odd shooting star) -> sunrise.
 // Daytime also gets more detail: a glowing sun with a halo that travels across the sky, and a high wispy cirrus layer above the blocky clouds.
 // Night never goes pitch black (light never drops under ~42%), so fights stay playable. Only maps with a sky are touched (not caves / nether).
 // The map's own sky colours are the "day" colours, so snow / canyon keep their look. Setting: CFG.skyCycle (default on).
 if (CFG.skyCycle === undefined) CFG.skyCycle = true; DEF.skyCycle = true;
-const SKC = { len: 540000, ph0: 0.12, t0: performance.now(), lights: [], base: new Map(), bg0: null, fog0: null, lastPh: -1, active: false, shoot: null, shootAt: 0 };
+const SKC = { len: 300000, night: 0, clock: null, ph0: 0.12, t0: performance.now(), lights: [], base: new Map(), bg0: null, fog0: null, lastPh: -1, active: false, shoot: null, shootAt: 0 };
 const skcC = h => new THREE.Color(h);
 const SKC_COL = { dTop: skcC(0x5f93ff), dMid: skcC(0x9ec4ff), dLow: skcC(0xc4dcff), nTop: skcC(0x050a2c), nMid: skcC(0x0e1a45), nLow: skcC(0x1b2650), glow: skcC(0xff7a36), tw: skcC(0x5a3f90) };
 const skcRadial = (size, stops) => { const c = cv(size), g = c.getContext('2d'), r = size / 2, gr = g.createRadialGradient(r, r, 0, r, r, r); for (const [o, col] of stops) gr.addColorStop(o, col); g.fillStyle = gr; g.fillRect(0, 0, size, size); const t = new THREE.CanvasTexture(c); return t; };
@@ -17693,10 +17693,13 @@ function skcRecolor(elev, L, tw, hx, hz) {
 const _updateCameraSK = updateCamera;
 updateCamera = function (alpha, dt) {
   _updateCameraSK(alpha, dt);
-  if (!CFG.skyCycle || !skyDome.visible) { skcRestore(); return; }
+  if (!CFG.skyCycle || !skyDome.visible) { skcRestore(); SKC.night = 0; if (SKC.clock) SKC.clock.style.display = 'none'; return; }
   if (!SKC.active) { SKC.active = true; SKC.lastPh = -1; }
   const now = performance.now(), ph = (SKC.ph0 + (now - SKC.t0) / SKC.len) % 1, a = ph * 6.2832;
   const elev = Math.sin(a), L = skcSmooth(-0.16, 0.26, elev), tw = Math.exp(-Math.pow(elev / 0.2, 2)), night = 1 - L;
+  SKC.night = night;
+  if (!SKC.clock) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);padding:3px 10px;border-radius:12px;background:rgba(0,0,0,.4);color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none;z-index:5'; document.body.appendChild(d); SKC.clock = d; }
+  { const hr = (6 + ph * 24) % 24, hh = Math.floor(hr), mm = Math.floor((hr - hh) * 60); SKC.clock.textContent = (elev > 0.05 ? '\u2600 ' : elev < -0.05 ? '\u263E ' : '\u25D2 ') + (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; SKC.clock.style.display = state === 'play' ? 'block' : 'none'; }
   let sx = Math.cos(a), sy = elev, sz = 0.3; const sl = Math.hypot(sx, sy, sz); sx /= sl; sy /= sl; sz /= sl;
   if (Math.abs(ph - SKC.lastPh) > 0.0005 || SKC.lastPh < 0) { SKC.lastPh = ph; skcRecolor(elev, L, tw, sx, sz); }
   const cp = camera.position, R = 250;
@@ -17750,6 +17753,24 @@ G.startGame = startGame;
   const sec = MENU.find(s => s.rows.some(x => x[0] === 'groundFight' || x[0] === 'botPunish')) || MENU[2];
   let i = sec.rows.findIndex(x => x[0] === 'groundFight'); if (i < 0) i = sec.rows.findIndex(x => x[0] === 'botPunish');
   sec.rows.splice(i + 1, 0, ['skyCycle', 'Day / night cycle (sunset, stars, moon, darker nights)', 'tg']);
+})();
+buildMenu();
+// ===== jzzm-shieldglow: shields stay readable at night =====
+// The night in jzzl-sky dims all the lighting, which made shields (held by bots and the one in your hand) nearly black.
+// Shields now get a self-lit glow that grows as it gets darker, so you can always see the pattern. Setting: CFG.shieldGlow (default on).
+if (CFG.shieldGlow === undefined) CFG.shieldGlow = true; DEF.shieldGlow = true;
+const _updateCameraSG = updateCamera;
+updateCamera = function (alpha, dt) {
+  _updateCameraSG(alpha, dt);
+  const n = CFG.shieldGlow && typeof SKC !== "undefined" ? SKC.night || 0 : 0;
+  const set = mt => { if (!mt || !mt.emissive) return; if (!mt.emissiveMap) { mt.emissiveMap = shieldTex; mt.needsUpdate = true; } mt.emissive.setScalar(CFG.shieldGlow ? 0.3 + 0.5 * n : 0); };
+  set(vmShield.material);
+  for (const m of mobs) { if (!m.mats || !m.parts || !m.parts.shieldPivot) continue; for (const mt of m.mats) if (mt && mt.map === shieldTex) set(mt); }
+};
+(function () {
+  const sec = MENU.find(s => s.rows.some(x => x[0] === 'skyCycle')) || MENU[2];
+  const i = sec.rows.findIndex(x => x[0] === 'skyCycle');
+  sec.rows.splice(i + 1, 0, ['shieldGlow', 'Shields glow a bit at night so they stay visible', 'tg']);
 })();
 buildMenu();
 
