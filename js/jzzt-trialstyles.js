@@ -188,5 +188,5 @@ const _updateModelsTS = updateModels;
 updateModels = function (alpha) {
   _updateModelsTS(alpha);
   if (!DNG) return;
-  for (const b of dgBots()) if (b._dg.ambush && b._dg.wait && !b.dead && b.parts) { b.parts.root.visible = false; if (b.parts.tag) b.parts.tag.visible = false; }
+  for (const b of dgBots()) if (b._dg.ambush && !b._dg.sprung && !b.dead && b.parts) { b.parts.root.visible = false; if (b.parts.tag) b.parts.tag.visible = false; }
 };

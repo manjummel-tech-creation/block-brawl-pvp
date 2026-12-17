@@ -122,6 +122,7 @@ function genDungeon(seed) {
   for (const r of [1, 3]) {                                                       // ambush niche: carved into the wall right above the gate (he stands on the lintel)
     const gx = dgWall(r);
     fill(gx, gx, G + 11, G + 15, DG.GZ0 - 1, DG.GZ1 + 1, 0);
+    fill(gx - 1, gx - 1, G + 11, G + 15, DG.GZ0 - 1, DG.GZ1 + 1, DS); fill(gx + 1, gx + 1, G + 11, G + 15, DG.GZ0 - 1, DG.GZ1 + 1, DS);   // shutters: the niche looks like solid wall above the door
     DG.ledges[r] = [gx + 0.5, G + 11, DG.MID + 0.5];
   }
   for (let k = 0; k <= DG.N; k++) {                                                // the gates: obsidian, a glowstone arch, a lintel (k = 0 is the sealed entrance)
@@ -274,6 +275,10 @@ setB = function (x, y, z, id) {
 // the ambusher leaps off its ledge: mace out, steered onto you by the normal mace-dive logic
 function dgAmbush(b) {
   const mi = b.inv.findIndex(i => i && i.k === 'mace'); if (mi < 0) return;
+  const gx = dgWall(b._dg.room);                                                     // the shutter crumbles first
+  dgAllow = true; try { for (let y = DG.G + 11; y <= DG.G + 15; y++) for (let z = DG.GZ0 - 1; z <= DG.GZ1 + 1; z++) setB(gx + 1, y, z, 0); } finally { dgAllow = false; }
+  burst(gx + 1.5, DG.G + 13, DG.MID + 0.5, 24, ['#555555', '#777777', '#3a2a4a'], 2, 0.6, 0.12, 4); sfx('place', gx + 1, DG.G + 13, DG.MID, 1);
+  b._dg.sprung = true;
   const T = 15, px = player.x + (player.vx || 0) * T, pz = player.z + (player.vz || 0) * T;                  // where you'll be when he lands
   const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz) || 1, sp = Math.min(0.34, d / T);
   b.x += dx / d * 1.3; b.z += dz / d * 1.3; b.vx = dx / d * sp; b.vz = dz / d * sp; b.vy = 0.12; b.onGround = false; b._macePh = 'dive'; b._diveMiss = null; b._ambushAt = tick; holdSlot(b, mi);
@@ -282,10 +287,11 @@ function dgAmbush(b) {
 // ambushers are patient: they watch the gate and leap when your predicted position is right under the niche
 function dgAmbushWatch() {
   for (const b of dgBots()) {
+    if (b._dg.ambush && !b._dg.wait && !b._dg.sprung && !b.dead && !player.dead) { dgAmbush(b); continue; }   // woken any other way (e.g. you hit it): it still leaps
     if (!b._dg.ambush || !b._dg.wait || b.dead || player.dead) continue;
     const gx = dgWall(b._dg.room), T = 15, px = player.x + (player.vx || 0) * T, inGate = player.z >= DG.GZ0 - 1 && player.z <= DG.GZ1 + 1;
     const spotted = player.pitch > 28 && player.x > gx - 7 && player.x < gx + 4 && inGate;               // you're looking right at him: no point waiting
-    if (inGate && player.y < 9 && ((px > gx + 0.6 && px < gx + 3.2 && player.x > gx - 5.5 && player.x < gx + 3) || spotted || player.x > gx + 0.4)) { b._dg.wait = false; dgAmbush(b); b._dg.sprung = true; }
+    if (inGate && player.y < 9 && ((px > gx + 0.6 && px < gx + 3.2 && player.x > gx - 5.5 && player.x < gx + 3) || spotted || player.x > gx + 0.4)) { b._dg.wait = false; dgAmbush(b); }
   }
 }
 
