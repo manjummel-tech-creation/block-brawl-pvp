@@ -1,9 +1,10 @@
 // ===== jzzf-playerskin: YOU get a skin too (not default Steve) =====
-// "Dark King": black jacket with a gold trim, black mask + hood, glowing red eyes, a gold crown, black cape with flames, gold boots.
+// "Reaper": all-black hooded warlord. Black mask + hood with a glowing red visor, back spikes, spiked shoulder pads, a red-trimmed black jacket,
+// black boots with red soles and a tattered black flame cape. (No crown any more: tougher, not royal.)
 // You see it in third person (F5), the kill cam and replays, and everyone else sees it. Setting: CFG.playerSkin (default on).
 if (CFG.playerSkin === undefined) CFG.playerSkin = true; DEF.playerSkin = true;
 const PLAYER_LOOK = { seed: 'you', tone: '#caa07a', hair: 'beanie', hatCol: '#0b0b0e', hairCol: '#0b0b0e', mask: true, maskCol: '#0b0b0e', shades: false, beard: false, eye: '#ff2a2a',
-  shirt: '#0b0b0e', outfit: 'jacket', accent: '#ffd23a', emblem: 'diamond', pants: '#0b0b0e', shoes: '#ffd23a', cape: '#0b0b0e', capeDesign: 3 };
+  shirt: '#0b0b0e', outfit: 'jacket', accent: '#d01020', emblem: 'diamond', pants: '#0b0b0e', shoes: '#16161a', cape: '#0b0b0e', capeDesign: 3 };
 const _makeModelPS = makeModel;
 makeModel = function (e) {
   _makeModelPS(e);
@@ -22,11 +23,20 @@ makeModel = function (e) {
     const pivot = new THREE.Group(); pivot.position.set(0, 24 * PX, -2.8 * PX);
     const cape = new THREE.Mesh(new THREE.PlaneGeometry(10 * PX, 16 * PX), cm); cape.position.y = -8 * PX; cape.rotation.y = Math.PI;
     pivot.add(cape); pr.body.add(pivot); pr.cape = pivot;
-    // gold crown
-    const g = new THREE.MeshLambertMaterial({ color: 0xf0c020 }); e.mats.push(g);
-    const add = (w, h, d, x, y, z) => { const m = bx(w, h, d, g); m.position.set(x * PX, y * PX, z * PX); pr.head.add(m); };
-    add(9.4, 2, 9.4, 0, 9.6, 0);
-    for (const [x, z] of [[-3.6, -3.6], [3.6, -3.6], [-3.6, 3.6], [3.6, 3.6], [0, 0]]) add(1.6, 2.8, 1.6, x, 11.8, z);
+    // reaper gear: glowing red visor, spikes down the back of the hood, spiked shoulder pads
+    const blk = new THREE.MeshLambertMaterial({ color: 0x0a0a0d }), red = new THREE.MeshBasicMaterial({ color: 0xff1a1a }), steel = new THREE.MeshLambertMaterial({ color: 0x2a2a30 });
+    e.mats.push(blk, red, steel);
+    const hadd = (w, h, d, m, x, y, z, rx) => { const o = bx(w, h, d, m); o.position.set(x * PX, y * PX, z * PX); if (rx) o.rotation.x = rx; pr.head.add(o); return o; };
+    hadd(8.4, 1.1, 0.5, red, 0, 0.6, 4.15);                                     // visor glow across the eyes (front of the face)
+    for (let i = 0; i < 3; i++) hadd(1.2, 2.6 - i * 0.5, 1.2, blk, 0, 8.6 - i * 1.7, -(4.3 + i * 0.3), -0.5);   // spikes down the back of the hood
+    for (const x of [-3.4, 3.4]) hadd(1, 2.2, 1, red, x, 9.8, 0);                // two short red horn-tips on the hood
+    for (const [arm, sx] of [[pr.armL, -1], [pr.armR, 1]]) {
+      if (!arm) continue;
+      const pad = bx(5.2, 2.2, 5.2, steel); pad.position.set(0, 1.2 * PX, 0); arm.add(pad);
+      for (const [x, z] of [[-1.4, -1.4], [1.4, 1.4]]) { const sp = bx(1.2, 3, 1.2, blk); sp.position.set(x * PX, 3 * PX, z * PX); arm.add(sp); }
+      const tip = bx(0.9, 1, 0.9, red); tip.position.set(0, 4.8 * PX, 0); arm.add(tip);
+    }
+    const plate = bx(8.4, 3.2, 0.6, steel); plate.position.set(0, 20.2 * PX, 2.5 * PX); pr.body.add(plate);   // chest plate
   } catch (err) { /* never let a look break the player */ }
 };
 const _updateModelsPS = updateModels;
