@@ -18800,7 +18800,11 @@ function giveXPStacks(m, stacks) {
 }
 const _startGameXP = startGame;
 startGame = function (...a) {
-  _startGameXP(...a);
+  // the dungeon gives you the best armour: full netherite (Protection II), 4 extra absorption hearts, and it wears down ~3x slower
+  const dg = CFG.mode === 'dungeon' && !(typeof NET !== 'undefined' && NET.role), keep = { armor: CFG.armor, prot: CFG.prot };
+  if (dg) { CFG.armor = 'netherite'; CFG.prot = 2; }
+  try { _startGameXP(...a); } finally { if (dg) { CFG.armor = keep.armor; CFG.prot = keep.prot; } }
+  if (dg && game && player) { player.armorEvery = 170; player.absorption = Math.max(player.absorption || 0, 4); }
   if (game && typeof DNG !== 'undefined' && DNG && player) { giveXPStacks(player, 2); giveWebStacks(player, 3); feed("You got 2 stacks of Bottles o' Enchanting (repair armour) and 3 stacks of cobweb.", '#9aff5a'); }
 };
 G.startGame = startGame;
