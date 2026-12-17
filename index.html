@@ -18865,6 +18865,8 @@ function dgHotbar(m) {
     take(i => i.k === 'block' && i.id === B.WEB, () => ({ k: 'block', id: B.WEB, n: 64 })), take(i => i.k === 'spear', () => ({ k: 'spear' })), axe, take(i => i.k === 'bow', () => ({ k: 'bow', power: 1 }))];
   for (let i = 0; i < m.inv.length; i++) m.inv[i] = hot[i] || null;
   m.bag.fill(null); pool.slice(0, m.bag.length).forEach((it, i) => { m.bag[i] = it; });
+  const off = offArr(m); if (!off[0] || off[0].k !== 'shield') { if (off[0]) { const j = m.bag.findIndex(x => !x); if (j >= 0) m.bag[j] = off[0]; } off[0] = { k: 'shield' }; }   // shield in the offhand
+  if (typeof syncOffhand === 'function') syncOffhand(m);
   m.arrows = Math.max(m.arrows || 0, 64); m.sel = 0;
   m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
   setHeldVisual(m);
