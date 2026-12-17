@@ -17864,7 +17864,7 @@ if (CFG.dungeonAura === undefined) CFG.dungeonAura = true; DEF.dungeonAura = tru
 const DG = { G: 3, RW: 38, N: 5, WZ: 44, H: 28, GZ0: 19, GZ1: 25, GY1: 12, MID: 22 };   // floor, room pitch, trials, depth, interior height, gate z-range, gate top, middle z
 const dgWall = k => DG.RW * k;                                                    // x of wall plane k (0 .. 5)
 function genDungeon(seed) {
-  srand(seed); allocWorld(dgWall(5) + 1, DG.G + DG.H + 8, DG.WZ); VOID_Y = -30;
+  srand(seed); allocWorld(dgWall(5) + 1, DG.G + DG.H + 16, DG.WZ); VOID_Y = -30;
   const G = DG.G, H = DG.H, TOP = G + H, DS = B.DEEPSLATE, NB = B.NETHER_BRICK, OB = B.OBSIDIAN, GS = B.GLOWSTONE, CB = B.COBBLE, WR = B.WOOL_R;
   const fill = (x0, x1, y0, y1, z0, z1, id) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) rawSet(x, y, z, id); };
   fill(0, WX - 1, 0, 2, 0, WZ - 1, B.BEDROCK);
@@ -18793,14 +18793,12 @@ function giveWebStacks(m, stacks) {
 function giveDungeonKit(m) {                                                        // more golden apples + two spears
   if (!m.bag) m.bag = new Array(27).fill(null);
   const put = it => { const i = m.inv.findIndex(x => !x); if (i >= 0) { m.inv[i] = it; return; } const j = m.bag.findIndex(x => !x); if (j >= 0) m.bag[j] = it; };
-  const g = m.inv.find(i => i && i.k === 'gapple'); if (g) g.n = Math.max(g.n || 0, 24); else put({ k: 'gapple', n: 24 });
-  put({ k: 'gapple', n: 24 });
-  const w = m.inv.find(i => i && i.k === 'wind'); if (w) w.n = Math.max(w.n || 0, 64); else put({ k: 'wind', n: 64 });      // wind charges: two stacks
-  put({ k: 'wind', n: 64 });
-  if (typeof countTotems === 'function') for (let k = countTotems(m); k < 6; k++) put({ k: 'totem' });      // 6 Totems of Undying as real items (a totem only works while it's in your hand or offhand: swap one in with the offhand key)
+  const g = m.inv.find(i => i && i.k === 'gapple'); if (g) g.n = Math.max(g.n || 0, 16); else put({ k: 'gapple', n: 16 });
+  const w = m.inv.find(i => i && i.k === 'wind'); if (w) w.n = Math.max(w.n || 0, 64); else put({ k: 'wind', n: 64 });
+  if (typeof countTotems === 'function') for (let k = countTotems(m); k < 2; k++) put({ k: 'totem' });      // 2 Totems of Undying as real items (a totem only works while it's in your hand or offhand)
   let sp = 0; for (const arr of [m.inv, m.bag]) for (const i of arr) if (i && i.k === 'spear') sp++;
-  for (let k = sp; k < 2; k++) put({ k: 'spear' });
-  if (!sp) feed('You also got 2 spears, extra golden apples and 2 stacks of wind charges and 6 totems (hold one or put it in your offhand).', '#ffd23a'); else feed('You also got extra golden apples, 2 stacks of wind charges, 6 totems (and a second spear).', '#ffd23a');
+  for (let k = sp; k < 1; k++) put({ k: 'spear' });
+  if (!sp) feed('You also got 2 spears, extra golden apples and 2 stacks of wind charges and 6 totems (hold one or put it in your offhand).', '#ffd23a'); else feed('Dungeon kit: one of everything, plus 2 totems.', '#ffd23a');
   m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
 }
 function giveXPStacks(m, stacks) {
@@ -18820,7 +18818,7 @@ startGame = function (...a) {
   if (dg) { CFG.armor = 'netherite'; CFG.prot = 2; }
   try { _startGameXP(...a); } finally { if (dg) { CFG.armor = keep.armor; CFG.prot = keep.prot; } }
   if (dg && game && player) { player.armorEvery = 170; player.absorption = Math.max(player.absorption || 0, 4); }
-  if (game && typeof DNG !== 'undefined' && DNG && player) { giveXPStacks(player, 2); giveDungeonKit(player); feed("You got 2 stacks of Bottles o' Enchanting (repair armour); your 64 cobwebs are in the hotbar.", '#9aff5a'); }
+  if (game && typeof DNG !== 'undefined' && DNG && player) { giveXPStacks(player, 1); giveDungeonKit(player);  }
 };
 G.startGame = startGame;
 
@@ -18864,10 +18862,13 @@ function dgHotbar(m) {
   const hot = [sword, take(i => i.k === 'mace', () => ({ k: 'mace' })), take(i => i.k === 'wind', () => ({ k: 'wind', n: 64 })), take(i => i.k === 'gapple'), pearl,
     take(i => i.k === 'block' && i.id === B.WEB, () => ({ k: 'block', id: B.WEB, n: 64 })), take(i => i.k === 'spear', () => ({ k: 'spear' })), axe, take(i => i.k === 'bow', () => ({ k: 'bow', power: 1 }))];
   for (let i = 0; i < m.inv.length; i++) m.inv[i] = hot[i] || null;
-  m.bag.fill(null); pool.slice(0, m.bag.length).forEach((it, i) => { m.bag[i] = it; });
+  const seen = new Map(), keep2 = []; let totems = 0;                                  // the backpack: only one of each kind (biggest stack), and exactly 2 totems
+  pool.sort((a, b) => (b.n || 0) - (a.n || 0));
+  for (const it of pool) { if (it.k === 'totem') { if (totems++ < 2) keep2.push(it); continue; } const key = it.k + (it.id !== undefined ? ':' + it.id : ''); if (seen.has(key)) continue; seen.set(key, 1); keep2.push(it); }
+  m.bag.fill(null); keep2.slice(0, m.bag.length).forEach((it, i) => { m.bag[i] = it; });
   const off = offArr(m); if (!off[0] || off[0].k !== 'shield') { if (off[0]) { const j = m.bag.findIndex(x => !x); if (j >= 0) m.bag[j] = off[0]; } off[0] = { k: 'shield' }; }   // shield in the offhand
   if (typeof syncOffhand === 'function') syncOffhand(m);
-  m.arrows = Math.max(m.arrows || 0, 64); m.sel = 0;
+  m.arrows = Math.max(Math.min(m.arrows || 0, 64), 32); m.sel = 0;
   m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
   setHeldVisual(m);
 }
