@@ -11,47 +11,137 @@
 // You heal a bit between trials. The dungeon walls can't be mined. Dark fog, no sky, and you carry a flickering torch.
 // Setting: just pick the mode (offline only). CFG.dungeonAura = false turns the boss pulse off.
 if (CFG.dungeonAura === undefined) CFG.dungeonAura = true; DEF.dungeonAura = true;
-const DG = { G: 3, RW: 18, N: 5 };                                                 // floor height, room pitch, trials
+const DG = { G: 3, RW: 38, N: 5, WZ: 44, H: 28, GZ0: 19, GZ1: 25, GY1: 12, MID: 22 };   // floor, room pitch, trials, depth, interior height, gate z-range, gate top, middle z
 const dgWall = k => DG.RW * k;                                                    // x of wall plane k (0 .. 5)
 function genDungeon(seed) {
-  srand(seed); allocWorld(dgWall(5) + 1, 16, 24); VOID_Y = -30;
-  const G = DG.G, DS = B.DEEPSLATE, NB = B.NETHER_BRICK, OB = B.OBSIDIAN, GS = B.GLOWSTONE;
+  srand(seed); allocWorld(dgWall(5) + 1, DG.G + DG.H + 8, DG.WZ); VOID_Y = -30;
+  const G = DG.G, H = DG.H, TOP = G + H, DS = B.DEEPSLATE, NB = B.NETHER_BRICK, OB = B.OBSIDIAN, GS = B.GLOWSTONE, CB = B.COBBLE, WR = B.WOOL_R;
   const fill = (x0, x1, y0, y1, z0, z1, id) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) rawSet(x, y, z, id); };
   fill(0, WX - 1, 0, 2, 0, WZ - 1, B.BEDROCK);
-  fill(0, WX - 1, G, 11, 0, WZ - 1, DS);                                          // one big block of rock...
-  for (let r = 0; r < DG.N; r++) {                                                // ...with five chambers carved out
-    const x0 = dgWall(r) + 1, x1 = dgWall(r + 1) - 1, cx = (x0 + x1) >> 1;
-    fill(x0, x1, G + 1, 9, 1, WZ - 2, 0);
-    for (let x = x0; x <= x1; x++) for (let z = 1; z < WZ - 1; z++) {            // worn floor: cobble patches + a nether-brick path between the gates
-      if (rnd() < 0.22) rawSet(x, G, z, B.COBBLE);
-      if (z >= 10 && z <= 13 && (x + z) % 2 === 0) rawSet(x, G, z, NB);
-    }
-    for (let x = x0 + 3; x <= x1 - 3; x += 6) for (let z = 4; z < WZ - 2; z += 8) rawSet(x, 10, z, GS);   // dim lights in the ceiling
-    const boss = r === DG.N - 1;
-    for (const [px, pz] of [[cx - 4, 5], [cx - 4, 18], [cx + 4, 5], [cx + 4, 18], ...(boss ? [[cx, 8], [cx, 15]] : [])]) {
-      fill(px, px, G + 1, 9, pz, pz, boss ? OB : DS); if (boss) rawSet(px, 9, pz, GS);
-    }
-    for (const z of [5, 18]) { rawSet(x0 - 1, 6, z, GS); rawSet(x1 + 1, 6, z, GS); }                      // wall "torches"
-    if (boss) for (let x = x0; x <= x1; x++) for (let z = 1; z < WZ - 1; z++) if ((x - cx) * (x - cx) + (z - 11.5) * (z - 11.5) < 40 && rnd() < 0.6) rawSet(x, G, z, B.WOOL_R);   // blood-red ritual circle
+  fill(0, WX - 1, G, WY - 1, 0, WZ - 1, DS);                                       // one huge block of rock...
+  // statue helpers: a statue stands against a long wall (side +1 = south wall facing +z, -1 = north wall facing -z); u = sideways, f = distance from the back, y = height above the floor
+  const stat = (cx, side, u, f, y, id) => rawSet(cx + u, G + y, side > 0 ? 2 + f : WZ - 3 - f, id);
+  const box = (cx, side, u0, u1, f0, f1, y0, y1, id) => { for (let u = u0; u <= u1; u++) for (let f = f0; f <= f1; f++) for (let y = y0; y <= y1; y++) stat(cx, side, u, f, y, id); };
+  function knight(cx, side, kind) {
+    for (let z = 2; z <= 8; z++) for (let x = cx - 4; x <= cx + 4; x++) for (let y = G + 1; y <= G + 24; y++) { const zz = side > 0 ? z - 1 : WZ - z; if (z === 2 && Math.abs(x - cx) <= 3 && y <= G + 22) { rawSet(x, y, side > 0 ? 1 : WZ - 2, 0); } }   // alcove behind it
+    box(cx, side, -3, 3, 0, 4, 1, 2, DS); box(cx, side, -3, 3, 0, 4, 3, 3, NB);       // plinth
+    box(cx, side, -2, -1, 1, 3, 4, 9, DS); box(cx, side, 1, 2, 1, 3, 4, 9, DS);        // legs
+    box(cx, side, -3, 3, 1, 3, 10, 11, CB);                                            // skirt / tabard
+    box(cx, side, -3, 3, 1, 3, 12, 17, CB); box(cx, side, -1, 1, 3, 3, 13, 16, NB);   // torso with a chest plate
+    box(cx, side, -5, 5, 1, 3, 16, 17, DS);                                            // shoulders
+    box(cx, side, -5, -4, 1, 3, 10, 15, CB); box(cx, side, 4, 5, 1, 3, 10, 15, CB);   // arms
+    box(cx, side, -2, 2, 1, 3, 18, 21, CB); box(cx, side, -2, 2, 3, 3, 19, 19, B.COBBLE);   // head / helm
+    box(cx, side, -3, 3, 1, 3, 22, 22, DS); box(cx, side, 0, 0, 1, 3, 23, 25, DS);     // crest
+    stat(cx, side, -1, 3, 20, GS); stat(cx, side, 1, 3, 20, GS);                       // glowing eyes
+    if (kind === 'sword') { box(cx, side, 5, 5, 3, 4, 8, 24, CB); box(cx, side, 4, 6, 3, 4, 11, 11, DS); stat(cx, side, 5, 4, 12, GS); }   // great sword held in front
+    else { box(cx, side, -7, -6, 3, 4, 8, 17, OB); box(cx, side, -7, -6, 3, 4, 12, 13, GS); box(cx, side, 5, 5, 3, 4, 8, 22, CB); }       // shield + spear
   }
-  for (let k = 1; k < DG.N; k++) { fill(dgWall(k), dgWall(k), G + 1, 7, 11, 13, OB); fill(dgWall(k), dgWall(k), 8, 8, 10, 14, GS); }   // the gates
-  spawns = []; for (let r = 0; r < DG.N; r++) for (const z of [6.5, 11.5, 16.5]) spawns.push([dgWall(r) + 4.5, G + 1, z]);
+  function demonColossus(x, cz) {                                                  // the huge horned demon behind the boss dais (east wall, facing west)
+    const X = (f) => x - f, Zc = cz;
+    const bx = (f0, f1, u0, u1, y0, y1, id) => { for (let f = f0; f <= f1; f++) for (let u = u0; u <= u1; u++) for (let y = y0; y <= y1; y++) rawSet(X(f), G + y, Zc + u, id); };
+    bx(0, 5, -8, 8, 1, 2, DS); bx(0, 4, -4, -2, 3, 9, DS); bx(0, 4, 2, 4, 3, 9, DS);             // base + legs
+    bx(0, 5, -6, 6, 10, 17, CB); bx(5, 5, -2, 2, 12, 16, NB); bx(5, 5, -1, 1, 13, 15, GS);       // torso, chest furnace
+    bx(0, 5, -11, 11, 16, 19, DS);                                                               // huge shoulders
+    bx(0, 4, -11, -9, 6, 15, CB); bx(0, 4, 9, 11, 6, 15, CB);                                    // arms
+    bx(0, 4, -3, 3, 20, 24, CB); bx(4, 4, -3, 3, 21, 22, DS);                                    // head, brow
+    bx(4, 5, -2, -1, 22, 22, GS); bx(4, 5, 1, 2, 22, 22, GS); bx(4, 4, -2, 2, 20, 20, GS);        // burning eyes + mouth
+    for (let s of [-1, 1]) { for (let k = 0; k < 7; k++) bx(1, 3, s * (3 + k), s * (3 + k), 24 + k * 0.4 | 0, 25 + (k * 0.5 | 0), OB); }   // curved horns
+    for (let s of [-1, 1]) for (let k = 0; k < 14; k++) bx(0, 0, s * (12 + k), s * (12 + k), 12 + (k * 0.8 | 0), 24 - (k * 0.3 | 0), k % 3 === 0 ? OB : DS);   // wings against the wall
+  }
+  for (let r = 0; r < DG.N; r++) {                                                // ...with five huge chambers carved out
+    const x0 = dgWall(r) + 1, x1 = dgWall(r + 1) - 1, cx = (x0 + x1) >> 1, boss = r === DG.N - 1;
+    fill(x0, x1, G + 1, TOP, 2, WZ - 3, 0);
+    for (let x = x0; x <= x1; x++) for (let z = 2; z <= WZ - 3; z++) {            // floor: big 4x4 tiles, a nether-brick border and a red carpet between the gates
+      const tile = ((((x - x0) >> 2) + (z >> 2)) & 1) ? DS : CB;
+      rawSet(x, G, z, tile);
+      if (x === x0 || x === x1 || z === 2 || z === WZ - 3) rawSet(x, G, z, NB);
+      if (!boss && z >= DG.GZ0 && z <= DG.GZ1) rawSet(x, G, z, (z === DG.GZ0 || z === DG.GZ1) ? NB : WR);
+    }
+    if (boss) {                                                                    // ritual circle (obsidian rings + 8 spokes) and a raised dais with steps at the east end
+      const mx = x0 + 17, mz = DG.MID;
+      for (let x = x0; x <= x1; x++) for (let z = 2; z <= WZ - 3; z++) {
+        const d = Math.hypot(x - mx, z - mz), an = Math.atan2(z - mz, x - mx);
+        if ((d > 12 && d < 13.2) || (d > 7.5 && d < 8.6) || (d < 14 && Math.abs(Math.sin(an * 4)) < 0.07 && d > 8.6)) rawSet(x, G, z, OB);
+        else if (d < 7.5) rawSet(x, G, z, (Math.floor(d) % 2) ? WR : NB);
+      }
+      for (let st = 0; st < 3; st++) fill(x1 - 14 + st * 3, x1, G + 1 + st * 0, G + 1 + st, DG.MID - 11, DG.MID + 11, NB);
+      fill(x1 - 5, x1, G + 1, G + 3, DG.MID - 11, DG.MID + 11, NB); fill(x1 - 5, x1 - 5, G + 3, G + 3, DG.MID - 11, DG.MID + 11, GS);
+    }
+    for (const px of [x0 + 6, x0 + 14, x0 + 22, x0 + 30]) {                       // great pillars along both sides, with capitals, banners and arch beams
+      for (const pz of [7, WZ - 8]) {
+        fill(px - 1, px + 1, G + 1, TOP, pz - 1, pz + 1, DS);
+        fill(px - 2, px + 2, G + 1, G + 2, pz - 2, pz + 2, NB); fill(px - 2, px + 2, TOP - 1, TOP, pz - 2, pz + 2, DS);
+        for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) rawSet(px + dx, TOP - 1, pz + dz, GS);
+        const ib = pz < DG.MID ? 1 : -1;                                           // banner hangs on the inner face
+        for (let y = TOP - 3; y >= G + 8; y--) { rawSet(px, y, pz + 2 * ib, WR); rawSet(px - 1, y, pz + 2 * ib, y < G + 10 ? 0 : WR); rawSet(px + 1, y, pz + 2 * ib, y < G + 10 ? 0 : WR); }
+      }
+      fill(px - 1, px + 1, TOP - 1, TOP, 7, WZ - 8, DS);                          // arch beam across the room
+      for (let z = 12; z <= WZ - 13; z += 8) rawSet(px, TOP - 1, z, GS);
+    }
+    for (const x of [x0 + 10, x0 + 18, x0 + 26]) for (const z of [DG.MID - 8, DG.MID, DG.MID + 8]) {   // chandeliers: chain + a cross of glowstone
+      for (let y = TOP; y >= TOP - 7; y--) rawSet(x, y, z, NB);
+      const y = TOP - 8; rawSet(x, y, z, GS); rawSet(x + 1, y, z, GS); rawSet(x - 1, y, z, GS); rawSet(x, y, z + 1, GS); rawSet(x, y, z - 1, GS); rawSet(x, y - 1, z, GS);
+    }
+    for (const x of [x0 + 10, x0 + 18, x0 + 26]) for (const z of [13, WZ - 14]) { fill(x, x, G + 1, G + 3, z, z, DS); rawSet(x, G + 4, z, GS); rawSet(x, G + 3, z + 1, NB); rawSet(x, G + 3, z - 1, NB); }   // braziers
+    for (const z of [10, 17, 27, 34]) { rawSet(x0 - 1, G + 7, z, GS); rawSet(x1 + 1, G + 7, z, GS); }      // glowing studs in the end walls
+    for (const x of (boss ? [x0 + 6, x0 + 30] : [x0 + 10, x0 + 18, x0 + 26])) { knight(x, 1, ((x + r) % 2) ? 'sword' : 'shield'); knight(x, -1, ((x + r) % 2) ? 'shield' : 'sword'); }   // giant knight statues in alcoves
+    if (boss) demonColossus(x1, DG.MID);
+  }
+  for (let k = 0; k <= DG.N; k++) {                                                // the gates: obsidian, a glowstone arch, a lintel (k = 0 is the sealed entrance)
+    const gx = dgWall(k); if (k > 0 && k < DG.N) { /* openable */ }
+    fill(gx, gx, G + 1, DG.GY1, DG.GZ0, DG.GZ1, OB);
+    fill(gx, gx, DG.GY1 + 1, DG.GY1 + 1, DG.GZ0 - 2, DG.GZ1 + 2, GS);
+    fill(gx, gx, G + 1, DG.GY1 + 1, DG.GZ0 - 2, DG.GZ0 - 1, DS); fill(gx, gx, G + 1, DG.GY1 + 1, DG.GZ1 + 1, DG.GZ1 + 2, DS);
+    if (k === DG.N) fill(gx, gx, G + 1, DG.GY1, DG.GZ0, DG.GZ1, OB);
+  }
+  spawns = []; for (let r = 0; r < DG.N; r++) for (const z of [10.5, DG.MID + 0.5, 34.5]) spawns.push([dgWall(r) + 5.5, G + 1, z]);
 }
 NEW_MAPS.dungeon = genDungeon;
-ATMO.dungeon = { bg: 0x040104, fog: 0x0b0408, near: 4, far: 30, sky: false, tint: 0.78, light: 0.55 };
+ATMO.dungeon = { bg: 0x040104, fog: 0x0b0408, near: 6, far: 46, sky: false, tint: 0.8, light: 0.6 };
 (function () {
-  const m = MENU[0].rows.find(x => x[0] === 'map'); if (m && !m[3].some(o => o[0] === 'dungeon')) m[3].push(['dungeon', 'Dungeon (dark, 5 chambers)']);
+  const m = MENU[0].rows.find(x => x[0] === 'map'); if (m && !m[3].some(o => o[0] === 'dungeon')) m[3].push(['dungeon', 'Dungeon (dark, 5 great halls)']);
   const r = MENU[0].rows.find(x => x[0] === 'mode'); if (r && !r[3].some(o => o[0] === 'dungeon')) r[3].push(['dungeon', 'Dungeon (5 trials + boss)']);
 })();
 
 const DG_SPECS = [
-  { room: 0, label: 'Grunt',   n: 3, skill: 0.25, aggro: 0.5,  armor: 'leather', prot: 0, tier: 'stone',   sharp: 0, gap: 0, totems: 0 },
-  { room: 1, label: 'Soldier', n: 4, skill: 0.45, aggro: 0.65, armor: 'chain',   prot: 0, tier: 'iron',    sharp: 0, gap: 1, totems: 0 },
-  { room: 2, label: 'Knight',  n: 4, skill: 0.65, aggro: 0.75, armor: 'iron',    prot: 1, tier: 'iron',    sharp: 2, gap: 2, totems: 0 },
-  { room: 3, label: 'Elite',   n: 5, skill: 0.85, aggro: 0.9,  armor: 'diamond', prot: 3, tier: 'diamond', sharp: 2, gap: 3, totems: 1 },
-  { room: 4, label: 'Guard',   n: 2, skill: 0.85, aggro: 0.95, armor: 'diamond', prot: 3, tier: 'diamond', sharp: 3, gap: 2, totems: 1 },
-  { room: 4, label: 'THE WARDEN', n: 1, boss: true, skill: 1, aggro: 1, armor: 'netherite', prot: 0, tier: 'netherite', sharp: 5, gap: 4, totems: 4 }
+  { room: 0, label: 'Grunt',   n: 3, skill: 0.30, aggro: 0.5,  armor: 'leather', prot: 0, tier: 'stone',   sharp: 0, gap: 1, totems: 0, names: ['Rotgut', 'Mudd', 'Skab'],
+    extra: [] },
+  { room: 1, label: 'Soldier', n: 4, skill: 0.50, aggro: 0.65, armor: 'chain',   prot: 0, tier: 'iron',    sharp: 0, gap: 2, totems: 0, names: ['Cpl. Voss', 'Sgt. Harl', 'Pvt. Drell', 'Cpl. Brann'],
+    extra: [{ k: 'pearl', n: 1 }], shield: true },
+  { room: 2, label: 'Knight',  n: 4, skill: 0.70, aggro: 0.75, armor: 'iron',    prot: 1, tier: 'diamond', sharp: 1, gap: 3, totems: 1, names: ['Sir Aldric', 'Sir Maren', 'Sir Toll', 'Sir Edrik'],
+    extra: [{ k: 'axe', tier: 'diamond', sharp: 1 }, { k: 'pearl', n: 2 }, { k: 'wind', n: 3 }], shield: true },
+  { room: 3, label: 'Elite',   n: 5, skill: 0.90, aggro: 0.9,  armor: 'diamond', prot: 3, tier: 'diamond', sharp: 3, gap: 4, totems: 1, names: ['Kage', 'Nyx', 'Vesper', 'Ronin', 'Cipher'],
+    extra: [{ k: 'mace' }, { k: 'wind', n: 6 }, { k: 'pearl', n: 3 }, { k: 'axe', tier: 'diamond', sharp: 2 }], shield: true },
+  // the boss: a duel. Not a sponge: normal-ish armour and health, but it fights like the best player in the game (sword, mace + wind charges, pearls, shield, totems)
+  { room: 4, label: 'THE WARDEN', n: 1, boss: true, skill: 1, aggro: 1, armor: 'netherite', prot: 2, tier: 'netherite', sharp: 3, gap: 4, totems: 3, shield: true,
+    extra: [{ k: 'mace' }, { k: 'wind', n: 12 }, { k: 'pearl', n: 6 }, { k: 'axe', tier: 'netherite', sharp: 1 }] }
 ];
+// ---------- everyone is a named character with their own skin ----------
+const DG_LOOKS = {
+  Grunt:   [{ tone: '#7f9a6a', hair: 'bald', shirt: '#4a3a2a', outfit: 'tee', accent: '#2a2418', pants: '#2a2418', shoes: '#1a1410', eye: '#e8e8a0', cape: '#2a2418', capeDesign: 2 },
+            { tone: '#9a8a6a', hair: 'short', hairCol: '#3a2a1a', shirt: '#5a4a3a', outfit: 'stripes', accent: '#3a2a1a', pants: '#2a2a22', shoes: '#1a1a14', eye: '#2a1a0a', beard: true, cape: '#3a2a1a', capeDesign: 2 },
+            { tone: '#8a7a9a', hair: 'mohawk', hairCol: '#2a2a2a', shirt: '#3a3a44', outfit: 'camo', accent: '#6a2a2a', pants: '#26262e', shoes: '#16161a', eye: '#ff6a2a', cape: '#2a2a32', capeDesign: 2 }],
+  Soldier: [{ tone: '#c69c7b', hair: 'cap', hatCol: '#5a5a62', shirt: '#7a2020', outfit: 'jacket', accent: '#ffd23a', pants: '#3a3a42', shoes: '#26262a', eye: '#2a1a0a', cape: '#7a2020', capeDesign: 0 },
+            { tone: '#a8764f', hair: 'cap', hatCol: '#5a5a62', shirt: '#7a2020', outfit: 'jacket', accent: '#ffd23a', pants: '#3a3a42', shoes: '#26262a', eye: '#1a1a1a', beard: true, cape: '#5a1414', capeDesign: 0 },
+            { tone: '#e6b893', hair: 'cap', hatCol: '#6a6a72', shirt: '#6a1a1a', outfit: 'jacket', accent: '#e8e8e8', pants: '#34343c', shoes: '#26262a', eye: '#2a5aff', cape: '#7a2020', capeDesign: 1 },
+            { tone: '#8a5a3c', hair: 'cap', hatCol: '#5a5a62', shirt: '#7a2020', outfit: 'jacket', accent: '#ffd23a', pants: '#3a3a42', shoes: '#26262a', eye: '#2a1a0a', cape: '#5a1414', capeDesign: 0 }],
+  Knight:  [{ tone: '#c69c7b', hair: 'short', hairCol: '#3b2414', shirt: '#8a8a95', outfit: 'jacket', accent: '#ffffff', pants: '#4a4a52', shoes: '#3a3a3a', eye: '#2a5aff', cape: '#2040b0', capeDesign: 0 },
+            { tone: '#e6b893', hair: 'long', hairCol: '#d8c070', shirt: '#9a9aa5', outfit: 'jacket', accent: '#ffd23a', pants: '#4a4a52', shoes: '#3a3a3a', eye: '#2a8a4a', cape: '#a02020', capeDesign: 0 },
+            { tone: '#a8764f', hair: 'buzz', hairCol: '#1a1008', shirt: '#7a7a88', outfit: 'jacket', accent: '#ffffff', pants: '#3a3a42', shoes: '#2a2a2a', eye: '#1a1a1a', beard: true, cape: '#202a60', capeDesign: 0 },
+            { tone: '#c69c7b', hair: 'short', hairCol: '#6a3a1a', shirt: '#8a8a95', outfit: 'jacket', accent: '#b0202a', pants: '#4a4a52', shoes: '#3a3a3a', eye: '#2a5aff', cape: '#2a2a2a', capeDesign: 0 }],
+  Elite:   [{ tone: '#c69c7b', hair: 'beanie', hatCol: '#1c3a22', mask: true, maskCol: '#1a1a1a', eye: '#8aff6a', shirt: '#15281a', outfit: 'hoodie', accent: '#8aff6a', pants: '#10180f', shoes: '#0f1a0f', cape: '#1c3a22', capeDesign: 0 },
+            { tone: '#8a5a3c', hair: 'mohawk', hairCol: '#4ad8ff', shades: true, acc: 'spikes', shirt: '#101820', outfit: 'tracksuit', accent: '#4ad8ff', pants: '#101820', shoes: '#4ad8ff', cape: '#101820', capeDesign: 2 },
+            { tone: '#e8e0e8', hair: 'short', hairCol: '#0a0a0a', eye: '#ff2a2a', shirt: '#14141a', outfit: 'jacket', accent: '#b0202a', pants: '#14141a', shoes: '#0a0a0a', cape: '#7a0a1a', capeDesign: 1 },
+            { tone: '#e6b893', hair: 'cap', hatCol: '#b0202a', hairCol: '#1a1008', eye: '#2a1a0a', shirt: '#1a1a22', outfit: 'jacket', accent: '#b0202a', pants: '#101018', shoes: '#101018', cape: '#b0202a', capeDesign: 2 },
+            { tone: '#2a2a30', hair: 'beanie', hatCol: '#0b0b0e', mask: true, maskCol: '#0b0b0e', eye: '#ff2a2a', shirt: '#0b0b0e', outfit: 'jacket', accent: '#3a0a0a', pants: '#0b0b0e', shoes: '#0b0b0e', cape: '#0b0b0e', capeDesign: 2 }],
+  'THE WARDEN': [{ tone: '#8a1414', hair: 'mohawk', hairCol: '#1a0a08', eye: '#ffd23a', acc: 'horns', shirt: '#14080a', outfit: 'jacket', accent: '#ff3a1a', pants: '#1a0808', shoes: '#0a0404', cape: '#3a0a0a', capeDesign: 3 }]
+};
+const _botLookDG = botLook;
+botLook = function (e) {
+  const L = e._dgLook;
+  if (!L) return _botLookDG(e);
+  return Object.assign({ seed: e.name, hairCol: '#0a0a0a', hatCol: '#101014', eye: '#2a1a0a', hair: 'short', shades: false, mask: false, maskCol: '#1a1a1a', beard: false, emblem: 'star', acc: null, look: e.name }, L);
+};
 const DG_TRIAL = ['I · THE GRUNTS', 'II · THE SOLDIERS', 'III · THE KNIGHTS', 'IV · THE ELITES', 'V · THE WARDEN'];
 let DNG = null;                                                                    // { cleared:[..], pending, torch, aura..., }
 const dgRoomOf = x => clamp(Math.floor(x / DG.RW), 0, DG.N - 1);
@@ -67,37 +157,39 @@ startGame = function (...a) {
   try { _startGameDG(...a); } finally { Object.assign(CFG, keep); }
   if (!game) return;
   const bots = mobs.filter(m => !m.isPlayer);
-  DNG = { opened: [], doors: {}, bossBar: null, pulseAt: 0, ring: null, aura: null, glow: null, torch: null, vig: null, started: tick, door: [], intro: 0 };
+  DNG = { opened: [], doors: {}, bossBar: null, pulseAt: 0, ring: null, aura: null, glow: null, torch: null, vig: null, started: tick, door: [], seal: {}, intro: 0 };
   let bi = 0;
   const G = DG.G;
   for (const sp of DG_SPECS) {
     for (let i = 0; i < sp.n; i++) {
       const b = bots[bi++]; if (!b) break;
       b._dg = { room: sp.room, spec: sp, wait: sp.room > 0, boss: !!sp.boss }; b.boss = !!sp.boss;
-      b.team = 'blue'; b.teamCol = '#ff6060'; b.name = sp.boss ? sp.label : `${sp.label} ${i + 1}`;
+      b.team = 'blue'; b.teamCol = '#ff6060'; b.name = sp.boss ? sp.label : (sp.names && sp.names[i]) || `${sp.label} ${i + 1}`;
+      const looks = DG_LOOKS[sp.label]; b._dgLook = looks ? looks[i % looks.length] : null; b._look = null;
       b.skill = sp.skill; b.aggro = sp.aggro; b.armor = sp.armor; b.prot = sp.prot; b.totemsMax = sp.totems; b.arrows = 0;
-      const inv = [{ k: 'sword', tier: sp.tier, sharp: sp.sharp }]; if (sp.gap) inv.push({ k: 'gapple', n: sp.gap });
+      const inv = [{ k: 'sword', tier: sp.tier, sharp: sp.sharp }]; for (const x of (sp.extra || [])) inv.push(JSON.parse(JSON.stringify(x))); if (sp.gap) inv.push({ k: 'gapple', n: sp.gap });
+      if (sp.shield) b.shield = true;
       while (inv.length < 9) inv.push(null);
       b.inv = inv; b.kitProto = JSON.parse(JSON.stringify({ inv, arrows: 0 })); b.ai.weaponSlot = 0; b.select(0);
       // model again with the right armour
       if (b.parts) scene.remove(b.parts.root); b.mats = []; makeModel(b); drawTag(b); setHeldVisual(b);
       if (typeof botTotemSetup === 'function') botTotemSetup(b);
       if (typeof botOffInit === 'function') botOffInit(b);
-      // stand in its chamber (east half)
+      // stand in its chamber (east half), away from the statues and pillars
       const x0 = dgWall(sp.room) + 1;
-      for (let t = 0; t < 40; t++) {
-        const x = x0 + 8 + Math.random() * 8, z = 3 + Math.random() * 17;
+      if (sp.boss) spawnPoint(b, [dgWall(sp.room + 1) - 4, G + 1, DG.MID + 0.5]);
+      else for (let t = 0; t < 60; t++) {
+        const x = x0 + 12 + Math.random() * 22, z = 11 + Math.random() * 23;
         let clear = true; for (const [ox, oz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (getB(Math.floor(x) + ox, G + 1, Math.floor(z) + oz)) clear = false;
         if (!clear) continue;
-        if (sp.boss) { spawnPoint(b, [x0 + 12, G + 1, 11.5]); break; }
-        if (sp.room === 0 && Math.hypot(x - 3.5, z - 11.5) < 9) continue;
+        if (sp.room === 0 && Math.hypot(x - 4.5, z - DG.MID) < 14) continue;
         spawnPoint(b, [x, G + 1, z]); break;
       }
       b.yaw = 90; b.pyaw = 90;
-      if (sp.boss) { b.absorption = 10; b.parts.root.scale.set(1.3, 1.3, 1.3); }
+      if (sp.boss) b.parts.root.scale.set(1.2, 1.2, 1.2);
     }
   }
-  spawnPoint(player, [3.5, G + 1, 11.5]); player.yaw = player.pyaw = -90; player.pitch = 0;
+  spawnPoint(player, [4.5, G + 1, DG.MID + 0.5]); player.yaw = player.pyaw = -90; player.pitch = 0;
   dgAtmosphere();
   feed('DUNGEON: beat every trial to open the next gate. Five trials. Then THE WARDEN.', '#ff6a4a');
   centerMsg('TRIAL I', 'THE GRUNTS');
@@ -106,9 +198,9 @@ startGame = function (...a) {
 G.startGame = startGame;
 
 function dgAtmosphere() {
-  scene.background.setHex(0x040104); scene.fog.color.setHex(0x0b0408); scene.fog.near = 4; scene.fog.far = 30;
-  DNG.torch = new THREE.PointLight(0xff8a3a, 1.2, 18, 1.5); scene.add(DNG.torch);
-  DNG.glow = new THREE.PointLight(0xff1a1a, 0, 22, 1.4); scene.add(DNG.glow);
+  scene.background.setHex(0x040104); scene.fog.color.setHex(0x0b0408); scene.fog.near = 6; scene.fog.far = 44;
+  DNG.torch = new THREE.PointLight(0xff8a3a, 1.25, 30, 1.4); scene.add(DNG.torch);
+  DNG.glow = new THREE.PointLight(0xff1a1a, 0, 40, 1.3); scene.add(DNG.glow);
   DNG.aura = new THREE.Mesh(new THREE.SphereGeometry(1.7, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff1a1a, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   DNG.aura.visible = false; scene.add(DNG.aura);
   DNG.ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
@@ -127,6 +219,10 @@ function dgCleanup() {
 const _toMenuDG = toMenu;
 toMenu = function () { dgCleanup(); DNG = null; _toMenuDG(); };
 
+// ---------- no loot drops in the dungeon: the gear is just how hard each trial is ----------
+const _spawnDropDG = spawnDrop;
+spawnDrop = function (...a) { if (DNG) return; return _spawnDropDG(...a); };
+
 // ---------- the walls are solid rock: only the gates can open ----------
 let dgAllow = false;
 const _setBDG = setB;
@@ -137,15 +233,23 @@ setB = function (x, y, z, id) {
 
 // ---------- gates ----------
 function dgOpenGate(k) {                                                           // wall k, grind open from the top row down
-  if (DNG.door[k]) return; DNG.door[k] = { y: 8, next: tick + 6 };
+  if (DNG.door[k]) return; DNG.door[k] = { y: DG.GY1, next: tick + 6 };
   feed(`The gate grinds open: trial ${DG_TRIAL[k]} waits beyond…`, '#c8a060');
 }
+function dgSealGate(k) { DNG.seal[k] = { y: DG.G + 1, next: tick + 4 }; feed('The gate slams shut behind you. No way out.', '#ff6a4a'); }
 function dgGateTick() {
+  const X = k => dgWall(k);
   for (let k = 0; k < DNG.door.length; k++) {
-    const d = DNG.door[k]; if (!d || d.y < 4 || tick < d.next) continue;
-    dgAllow = true; try { for (let z = 11; z <= 13; z++) { if (getB(dgWall(k), d.y, z) === B.OBSIDIAN || (d.y === 8 && getB(dgWall(k), 8, z) === B.GLOWSTONE)) setB(dgWall(k), d.y, z, 0); } } finally { dgAllow = false; }
-    burst(dgWall(k) + 0.5, d.y + 0.5, 12, 14, ['#555555', '#888888', '#3a2a4a'], 2, 0.5, 0.1, 6); sfx('place', dgWall(k), d.y, 12, 0.8);
-    d.y--; d.next = tick + 6;
+    const d = DNG.door[k]; if (!d || d.y <= DG.G || tick < d.next) continue;
+    dgAllow = true; try { for (let z = DG.GZ0; z <= DG.GZ1; z++) if (getB(X(k), d.y, z) === B.OBSIDIAN) setB(X(k), d.y, z, 0); } finally { dgAllow = false; }
+    burst(X(k) + 0.5, d.y + 0.5, DG.MID + 0.5, 16, ['#555555', '#888888', '#3a2a4a'], 2, 0.5, 0.1, 6); sfx('place', X(k), d.y, DG.MID, 0.8);
+    d.y--; d.next = tick + 5;
+  }
+  for (const k in DNG.seal) {                                                    // sealing: fill the gate from the bottom up
+    const d = DNG.seal[k]; if (d.y > DG.GY1 || tick < d.next) continue;
+    for (let z = DG.GZ0; z <= DG.GZ1; z++) if (!getB(X(+k), d.y, z)) _setBDG(X(+k), d.y, z, B.OBSIDIAN);
+    burst(X(+k) + 0.5, d.y + 0.5, DG.MID + 0.5, 12, ['#555555', '#3a2a4a'], 2, 0.5, 0.1, 6); sfx('place', X(+k), d.y, DG.MID, 0.8);
+    d.y++; d.next = tick + 4;
   }
 }
 const _gameTickDG = gameTick;
@@ -156,8 +260,12 @@ gameTick = function () {
   // wake the waiting groups when you walk into their chamber (or hit them)
   for (const b of dgBots()) {
     if (!b._dg.wait || b.dead) continue;
-    const inRoom = !player.dead && player.x > dgWall(b._dg.room) + 0.3;
-    if (inRoom || b.dmgTaken > 0) { b._dg.wait = false; if (b.boss) { centerMsg('THE WARDEN', 'awakens'); sfx('death', b.x, b.y, b.z); setTimeout(() => { if (DNG && game && !game.over) centerMsg('', ''); }, 2500); } else if (!DNG['said' + b._dg.room]) { DNG['said' + b._dg.room] = 1; centerMsg('TRIAL ' + DG_TRIAL[b._dg.room], ''); setTimeout(() => { if (DNG && game && !game.over) centerMsg('', ''); }, 1800); } }
+    const inRoom = !player.dead && player.x > dgWall(b._dg.room) + (b.boss ? 3.5 : 0.3);
+    if (inRoom || b.dmgTaken > 0) {
+      b._dg.wait = false;
+      if (b.boss) { dgSealGate(b._dg.room); sfx('death', b.x, b.y, b.z); }
+      else if (!DNG['said' + b._dg.room]) { DNG['said' + b._dg.room] = 1; centerMsg('TRIAL ' + DG_TRIAL[b._dg.room], ''); setTimeout(() => { if (DNG && game && !game.over) centerMsg('', ''); }, 1800); }
+    }
   }
   // a trial is beaten when everyone from that chamber is dead -> the gate to the next one opens
   for (let r = 0; r < DG.N - 1; r++) {
@@ -170,28 +278,35 @@ gameTick = function () {
       setTimeout(() => { if (DNG && game && !game.over) centerMsg('', ''); }, 1800);
     }
   }
-  // boss: ember aura + pulsing shockwave
+  // boss: ember aura + a shockwave you can jump
   const bo = mobs.find(m => m.boss && !m.dead);
   if (bo && !bo._dg.wait) {
     if (tick % 3 === 0) burst(bo.x + (Math.random() - 0.5), bo.y + 0.4 + Math.random() * 2, bo.z + (Math.random() - 0.5), 1, ['#ff2a2a', '#7a0aff', '#ffb04a'], 0.8, 0.9, 0.09, 1);
-    const left = (bo.totemSpare || 0) + (offArr(bo)[0] && offArr(bo)[0].k === 'totem' ? 1 : 0), every = 36 + left * 14;
-    if (CFG.dungeonAura && game.countdown <= 0 && tick >= DNG.pulseAt) {
-      DNG.pulseAt = tick + every; DNG.ringT = 0; DNG.ringAt = [bo.x, bo.y + 0.15, bo.z]; sfx('death', bo.x, bo.y, bo.z, 0.6);
-      const d = Math.hypot(player.x - bo.x, player.z - bo.z);
-      if (!player.dead && d < 5 && Math.abs(player.y - bo.y) < 3) { hurt(player, 3.5, { kind: 'explosion', att: bo, bypass: true }); knockback(player, 1.0, bo.x - player.x, bo.z - player.z); }
+    const left = (bo.totemSpare || 0) + (offArr(bo)[0] && offArr(bo)[0].k === 'totem' ? 1 : 0), every = 80 - Math.min(3, 3 - left) * 10;   // 4 s, down to 2.5 s as it loses totems
+    if (CFG.dungeonAura && game.countdown <= 0 && tick >= DNG.pulseAt && bo.onGround && !bo._macePh) {
+      DNG.pulseAt = tick + every; DNG.wave = { t0: tick, x: bo.x, y: bo.y, z: bo.z, hit: false }; DNG.ringT = 0; DNG.ringAt = [bo.x, bo.y + 0.15, bo.z]; sfx('death', bo.x, bo.y, bo.z, 0.6);
+    }
+    const W = DNG.wave;
+    if (W) {                                                                       // the ring is real: it hurts you only if it passes under your feet while you're on the ground
+      const r = (tick - W.t0) * 0.55;
+      if (r > 9) DNG.wave = null;
+      else if (!W.hit && !player.dead) {
+        const d = Math.hypot(player.x - W.x, player.z - W.z);
+        if (Math.abs(d - r) < 0.9 && player.y - W.y < 1.2 && player.y - W.y > -2 && (player.onGround || player.y - W.y < 0.35)) { W.hit = true; hurt(player, 3.5, { kind: 'explosion', att: bo || player, bypass: true }); knockback(player, 0.8, W.x - player.x, W.z - player.z); }
+      }
     }
   }
 };
-// ---------- the Warden hits harder, shrugs off damage and knockback, and is faster ----------
+// ---------- the Warden is a touch quicker and a bit hard to knock around (no damage padding) ----------
 const _dealDamageDG = dealDamage;
 dealDamage = function (t, amt, src) {
-  if (DNG) { if (t.boss) amt *= 0.85; else if (src && src.att && src.att.boss && src.kind === 'melee') amt *= 1.25; }
+  /* no damage multipliers: the Warden wins with skill, not numbers */
   return _dealDamageDG(t, amt, src);
 };
 const _knockbackDG = knockback;
-knockback = function (t, s, xr, zr) { _knockbackDG(t, t.boss && DNG ? s * 0.3 : s, xr, zr); };
+knockback = function (t, s, xr, zr) { _knockbackDG(t, t.boss && DNG ? s * 0.7 : s, xr, zr); };
 const _moveRelDG = moveRelative;
-moveRelative = function (e, strafe, forward, factor) { _moveRelDG(e, strafe, forward, e.boss && DNG && e.onGround ? factor * 1.3 : factor); };
+moveRelative = function (e, strafe, forward, factor) { _moveRelDG(e, strafe, forward, e.boss && DNG && e.onGround ? factor * 1.1 : factor); };
 // bots: asleep until woken; once awake they always hunt you; the Warden never flees or hides
 const _botTickDG = botTick;
 botTick = function (b) {
@@ -222,7 +337,8 @@ updateModels = function (alpha) {
   }
   if (DNG.glow) { DNG.glow.intensity = bo && !bo._dg.wait ? 1.3 + Math.sin(now / 110) * 0.3 : 0; if (bo) DNG.glow.position.set(bo.x, bo.y + 1.5, bo.z); }
   if (DNG.ring) {
-    if (DNG.ringT < 16 && DNG.ringAt) { DNG.ringT += 0.9; DNG.ring.visible = true; DNG.ring.position.set(...DNG.ringAt); const r = 0.5 + DNG.ringT * 0.32; DNG.ring.scale.set(r, r, 1); DNG.ring.material.opacity = Math.max(0, 0.9 - DNG.ringT / 18); }
+    const W = DNG.wave;
+    if (W) { const r = Math.max(0.3, (tick - W.t0 + alpha) * 0.55); DNG.ring.visible = true; DNG.ring.position.set(W.x, W.y + 0.12, W.z); DNG.ring.scale.set(r, r, 1); DNG.ring.material.opacity = Math.max(0, 0.95 - r / 10); }
     else DNG.ring.visible = false;
   }
 };
@@ -237,7 +353,7 @@ drawHUD = function (al) {
   txt(here ? `${here} left in this chamber` : gateOpen ? 'the gate is open: go on' : room >= DG.N - 1 && !live.length ? '' : 'wait…', W / 2, 106, 16, '#ffd0c0', 'center');
   const bo = mobs.find(m => m.boss && !m.dead);
   if (bo && !bo._dg.wait) {
-    const g = hctx, w = 340, x = W / 2 - w / 2, y = 122, hp = clamp((bo.health + bo.absorption) / 30, 0, 1), tots = (bo.totemSpare || 0) + (offArr(bo)[0] && offArr(bo)[0].k === 'totem' ? 1 : 0);
+    const g = hctx, w = 340, x = W / 2 - w / 2, y = 122, hp = clamp((bo.health + bo.absorption) / 20, 0, 1), tots = (bo.totemSpare || 0) + (offArr(bo)[0] && offArr(bo)[0].k === 'totem' ? 1 : 0);
     g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(x - 3, y - 3, w + 6, 16); g.fillStyle = '#7a0a0a'; g.fillRect(x, y, w, 10); g.fillStyle = '#ff2a2a'; g.fillRect(x, y, w * hp, 10);
     txt(`THE WARDEN   ${'☥'.repeat(Math.max(0, tots))}`, W / 2, y + 32, 20, '#ff9a8a', 'center');
   }
