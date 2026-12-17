@@ -17972,7 +17972,6 @@ function genDungeon(seed) {
   for (const r of [1, 3]) {                                                       // ambush niche: carved into the wall right above the gate (he stands on the lintel)
     const gx = dgWall(r);
     fill(gx, gx, G + 11, G + 15, DG.GZ0 - 1, DG.GZ1 + 1, 0);
-    for (const z of [DG.GZ0 - 2, DG.GZ1 + 2]) rawSet(gx + 1, G + 12, z, GS);          // faint glowstone studs hint that something's up there
     DG.ledges[r] = [gx + 0.5, G + 11, DG.MID + 0.5];
   }
   for (let k = 0; k <= DG.N; k++) {                                                // the gates: obsidian, a glowstone arch, a lintel (k = 0 is the sealed entrance)
@@ -18723,6 +18722,14 @@ startGame = function (...a) { cartsClear(); if (TS.sayEl) TS.sayEl.style.opacity
 G.startGame = startGame;
 const _toMenuTS = toMenu;
 toMenu = function () { cartsClear(); if (TS.sayEl) TS.sayEl.style.opacity = '0'; _toMenuTS(); };
+
+// ambushers are completely invisible (model, name tag, held item) until they leap
+const _updateModelsTS = updateModels;
+updateModels = function (alpha) {
+  _updateModelsTS(alpha);
+  if (!DNG) return;
+  for (const b of dgBots()) if (b._dg.ambush && b._dg.wait && !b.dead && b.parts) { b.parts.root.visible = false; if (b.parts.tag) b.parts.tag.visible = false; }
+};
 
 </script>
 </body></html>

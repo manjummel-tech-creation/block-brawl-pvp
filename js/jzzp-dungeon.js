@@ -122,7 +122,6 @@ function genDungeon(seed) {
   for (const r of [1, 3]) {                                                       // ambush niche: carved into the wall right above the gate (he stands on the lintel)
     const gx = dgWall(r);
     fill(gx, gx, G + 11, G + 15, DG.GZ0 - 1, DG.GZ1 + 1, 0);
-    for (const z of [DG.GZ0 - 2, DG.GZ1 + 2]) rawSet(gx + 1, G + 12, z, GS);          // faint glowstone studs hint that something's up there
     DG.ledges[r] = [gx + 0.5, G + 11, DG.MID + 0.5];
   }
   for (let k = 0; k <= DG.N; k++) {                                                // the gates: obsidian, a glowstone arch, a lintel (k = 0 is the sealed entrance)

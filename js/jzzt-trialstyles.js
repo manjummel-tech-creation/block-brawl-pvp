@@ -182,3 +182,11 @@ startGame = function (...a) { cartsClear(); if (TS.sayEl) TS.sayEl.style.opacity
 G.startGame = startGame;
 const _toMenuTS = toMenu;
 toMenu = function () { cartsClear(); if (TS.sayEl) TS.sayEl.style.opacity = '0'; _toMenuTS(); };
+
+// ambushers are completely invisible (model, name tag, held item) until they leap
+const _updateModelsTS = updateModels;
+updateModels = function (alpha) {
+  _updateModelsTS(alpha);
+  if (!DNG) return;
+  for (const b of dgBots()) if (b._dg.ambush && b._dg.wait && !b.dead && b.parts) { b.parts.root.visible = false; if (b.parts.tag) b.parts.tag.visible = false; }
+};
