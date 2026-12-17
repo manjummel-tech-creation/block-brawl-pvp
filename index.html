@@ -18797,9 +18797,10 @@ function giveDungeonKit(m) {                                                    
   put({ k: 'gapple', n: 24 });
   const w = m.inv.find(i => i && i.k === 'wind'); if (w) w.n = Math.max(w.n || 0, 64); else put({ k: 'wind', n: 64 });      // wind charges: two stacks
   put({ k: 'wind', n: 64 });
+  if (typeof countTotems === 'function') for (let k = countTotems(m); k < 6; k++) put({ k: 'totem' });      // 6 Totems of Undying as real items (a totem only works while it's in your hand or offhand: swap one in with the offhand key)
   let sp = 0; for (const arr of [m.inv, m.bag]) for (const i of arr) if (i && i.k === 'spear') sp++;
   for (let k = sp; k < 2; k++) put({ k: 'spear' });
-  if (!sp) feed('You also got 2 spears, extra golden apples and 2 stacks of wind charges.', '#ffd23a'); else feed('You also got extra golden apples, 2 stacks of wind charges (and a second spear).', '#ffd23a');
+  if (!sp) feed('You also got 2 spears, extra golden apples and 2 stacks of wind charges and 6 totems (hold one or put it in your offhand).', '#ffd23a'); else feed('You also got extra golden apples, 2 stacks of wind charges, 6 totems (and a second spear).', '#ffd23a');
   m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
 }
 function giveXPStacks(m, stacks) {
