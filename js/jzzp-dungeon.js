@@ -278,7 +278,7 @@ function dgAmbush(b) {
   const gx = dgWall(b._dg.room);                                                     // the shutter crumbles first
   dgAllow = true; try { for (let y = DG.G + 11; y <= DG.G + 15; y++) for (let z = DG.GZ0 - 1; z <= DG.GZ1 + 1; z++) setB(gx + 1, y, z, 0); } finally { dgAllow = false; }
   burst(gx + 1.5, DG.G + 13, DG.MID + 0.5, 24, ['#555555', '#777777', '#3a2a4a'], 2, 0.6, 0.12, 4); sfx('place', gx + 1, DG.G + 13, DG.MID, 1);
-  b._dg.sprung = true;
+  b._dg.sprung = true; b._bs = { x: player.x, y: player.y, z: player.z, vis: 99, lost: 0, next: 0 };   // it has eyes on you from the moment it leaps
   const T = 15, px = player.x + (player.vx || 0) * T, pz = player.z + (player.vz || 0) * T;                  // where you'll be when he lands
   const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz) || 1, sp = Math.min(0.34, d / T);
   b.x = gx + 1.9; b.z = clamp(b.z + clamp(dz, -1, 1) * 0.8, DG.GZ0 + 0.5, DG.GZ1 + 0.5);   // always out into the hall (never back into the wall) b.vx = dx / d * sp; b.vz = dz / d * sp; b.vy = 0.12; b.onGround = false; b._macePh = 'dive'; b._diveMiss = null; b._ambushAt = tick; holdSlot(b, mi);
@@ -326,7 +326,7 @@ gameTick = function () {
     if (!b._dg.wait || b.dead) continue;
     const inRoom = !player.dead && player.x > dgWall(b._dg.room) + (b.boss ? 3.5 : 0.3);
     if ((inRoom && !b._dg.ambush) || b.dmgTaken > 0) {
-      b._dg.wait = false;
+      b._dg.wait = false; b._bs = { x: player.x, y: player.y, z: player.z, vis: 99, lost: 0, next: 0 };   // champions notice you as soon as they wake
       if (b._dg.ambush) dgAmbush(b);
       if (b.boss) { dgSealGate(b._dg.room); sfx('death', b.x, b.y, b.z); }
       else if (!DNG['said' + b._dg.room]) { DNG['said' + b._dg.room] = 1; centerMsg('TRIAL ' + DG_TRIAL[b._dg.room], ''); setTimeout(() => { if (DNG && game && !game.over) centerMsg('', ''); }, 1800); }

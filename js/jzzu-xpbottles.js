@@ -47,3 +47,28 @@ startGame = function (...a) {
   if (game && typeof DNG !== 'undefined' && DNG && player) { giveXPStacks(player, 2); giveWebStacks(player, 3); feed("You got 2 stacks of Bottles o' Enchanting (repair armour) and 3 stacks of cobweb.", '#9aff5a'); }
 };
 G.startGame = startGame;
+
+// ---------- 64 cobwebs in your hotbar at the start of every match (any mode) ----------
+if (CFG.webStart === undefined) CFG.webStart = true; DEF.webStart = true;
+function ensureWebs(m) {
+  if (!m.bag) m.bag = new Array(27).fill(null);
+  const isWeb = i => i && i.k === 'block' && i.id === B.WEB;
+  const have = m.inv.find(isWeb); if (have) { have.n = Math.max(have.n || 0, 64); return; }
+  let i = m.inv.findIndex(s => !s);
+  if (i < 0) {                                                                       // hotbar full: the smallest block stack goes to the backpack
+    const blocks = m.inv.map((s, k) => [s, k]).filter(([s]) => s && s.k === 'block');
+    i = blocks.length ? blocks.sort((a, b) => (a[0].n || 0) - (b[0].n || 0))[0][1] : m.inv.length - 1;
+    const j = m.bag.findIndex(s => !s); if (j >= 0) m.bag[j] = m.inv[i]; else return;
+  }
+  m.inv[i] = { k: 'block', id: B.WEB, n: 64 };
+  m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
+  setHeldVisual(m);
+}
+const _startGameWebX = startGame;
+startGame = function (...a) { _startGameWebX(...a); if (game && player && CFG.webStart) ensureWebs(player); };
+G.startGame = startGame;
+(function () {
+  const sec = MENU[1] && MENU[1].rows ? MENU[1] : MENU[0];
+  if (!sec.rows.some(x => x[0] === 'webStart')) sec.rows.push(['webStart', 'Start every match with 64 cobwebs', 'tg']);
+})();
+buildMenu();
