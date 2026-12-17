@@ -31,6 +31,16 @@ function giveWebStacks(m, stacks) {
   for (let s = 0; s < stacks; s++) { const i = m.inv.findIndex(x => !x); if (i >= 0) m.inv[i] = { k: 'block', id: B.WEB, n: 64 }; else { const j = m.bag.findIndex(x => !x); if (j >= 0) m.bag[j] = { k: 'block', id: B.WEB, n: 64 }; } }
   m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
 }
+function giveDungeonKit(m) {                                                        // more golden apples + two spears
+  if (!m.bag) m.bag = new Array(27).fill(null);
+  const put = it => { const i = m.inv.findIndex(x => !x); if (i >= 0) { m.inv[i] = it; return; } const j = m.bag.findIndex(x => !x); if (j >= 0) m.bag[j] = it; };
+  const g = m.inv.find(i => i && i.k === 'gapple'); if (g) g.n = Math.max(g.n || 0, 24); else put({ k: 'gapple', n: 24 });
+  put({ k: 'gapple', n: 24 });
+  let sp = 0; for (const arr of [m.inv, m.bag]) for (const i of arr) if (i && i.k === 'spear') sp++;
+  for (let k = sp; k < 2; k++) put({ k: 'spear' });
+  if (!sp) feed('You also got 2 spears and extra golden apples.', '#ffd23a'); else feed('You also got extra golden apples (and a second spear).', '#ffd23a');
+  m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
+}
 function giveXPStacks(m, stacks) {
   if (!m.bag) m.bag = new Array(27).fill(null);
   for (let s = 0; s < stacks; s++) {
@@ -48,7 +58,7 @@ startGame = function (...a) {
   if (dg) { CFG.armor = 'netherite'; CFG.prot = 2; }
   try { _startGameXP(...a); } finally { if (dg) { CFG.armor = keep.armor; CFG.prot = keep.prot; } }
   if (dg && game && player) { player.armorEvery = 170; player.absorption = Math.max(player.absorption || 0, 4); }
-  if (game && typeof DNG !== 'undefined' && DNG && player) { giveXPStacks(player, 2); giveWebStacks(player, 3); feed("You got 2 stacks of Bottles o' Enchanting (repair armour) and 3 stacks of cobweb.", '#9aff5a'); }
+  if (game && typeof DNG !== 'undefined' && DNG && player) { giveXPStacks(player, 2); giveWebStacks(player, 3); giveDungeonKit(player); feed("You got 2 stacks of Bottles o' Enchanting (repair armour) and 3 stacks of cobweb.", '#9aff5a'); }
 };
 G.startGame = startGame;
 
