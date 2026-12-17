@@ -52,11 +52,11 @@ function placeCart(b, x, z, y0) {
 function cartDetonate(c) {
   if (TS.carts.indexOf(c) < 0) return;
   scene.remove(c.g); TS.carts.splice(TS.carts.indexOf(c), 1);
-  if (!player.dead) {                                                               // the blast goes straight through armour: up to ~21 damage point-blank (hit before the normal blast so i-frames don't eat it)
+  if (!player.dead) {                                                               // the blast goes straight through armour: up to ~9 damage point-blank (hit before the normal blast so i-frames don't eat it)
     const d = Math.hypot(player.x - c.x, player.y + 0.9 - (c.y + 0.5), player.z - c.z);
-    if (d < 5.2) { player.invul = 0; hurt(player, 6 + 11 * (1 - d / 5.2), { kind: 'explosion', att: c.owner, bypass: true }); knockback(player, 1.3, player.x - c.x, player.z - c.z); }
+    if (d < 4.6) { player.invul = 0; hurt(player, 2.5 + 6.5 * (1 - d / 4.6), { kind: 'explosion', att: c.owner, bypass: true }); knockback(player, 1.0, player.x - c.x, player.z - c.z); }
   }
-  explode(c.x, c.y + 0.5, c.z, c.owner, 5.2);
+  explode(c.x, c.y + 0.5, c.z, c.owner, 4.4);
   for (const o of TS.carts.slice()) if (Math.hypot(o.x - c.x, o.z - c.z) < 5.5) setTimeout(() => { if (DNG && game && !game.over) cartDetonate(o); }, 120);   // chain reaction
 }
 function cartsClear() { for (const c of TS.carts) scene.remove(c.g); TS.carts.length = 0; }
