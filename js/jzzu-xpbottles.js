@@ -1,0 +1,44 @@
+// ===== jzzu-xpbottles: Bottles o' Enchanting. Right-click = repair your armour (each bottle ~12 hits of wear, and a broken piece comes back once it's repaired enough) =====
+// The dungeon gives you 2 stacks (128). Also usable in any mode if you have one (e.g. added to your kit).
+ICON.xpb = pxArt(px => {
+  for (let y = 7; y < 14; y++) for (let x = 4; x < 12; x++) if (Math.hypot(x - 7.5, y - 10.5) < 4.2) px(x, y, y < 10 ? '#b8ff6a' : '#5fd02a');
+  for (let y = 3; y < 7; y++) for (let x = 6; x < 10; x++) px(x, y, x === 6 || x === 9 ? '#8a6a3a' : '#c8a060');
+  px(7, 9, '#ffffff'); px(9, 11, '#e8ffc0');
+});
+const _itemIconXP = itemIcon;
+itemIcon = function (it) { if (it && it.k === 'xp') return ICON.xpb; return _itemIconXP(it); };
+const _itemNameXP = itemName;
+itemName = function (it) { if (it && it.k === 'xp') return "Bottle o' Enchanting (right-click: repairs your armour)"; return _itemNameXP(it); };
+function xpRepair(p) {
+  if (!p.pieces) return false;
+  const before = p.armorHits || 0;
+  p.armorHits = Math.max(0, before - 12);
+  for (let i = 0; i < 4; i++) if (p.pieces[i] === false && p.armorHits < pieceDur(p, i) - 8 && p.armorBase !== false) { p.pieces[i] = true; recomputeArmor(p); if (typeof drawTag === 'function') drawTag(p); feed('A broken armour piece is whole again!', '#9aff5a'); break; }
+  return true;
+}
+const _playerControlXP = playerControl;
+playerControl = function (p) {
+  const h = p.held;
+  if (h && h.k === 'xp' && h.n > 0 && (usePress || held('use')) && tick >= (p.xpCD || 0) && !p.dead) {
+    xpRepair(p); h.n--; p.xpCD = tick + 5; usePress = false; swing(p);
+    sfx('place', p.x, p.y, p.z, 0.6); burst(p.x, p.y + 1.2, p.z, 10, ['#b8ff6a', '#5fd02a', '#ffffff'], 1.6, 0.7, 0.09, 1);
+    if (h.n <= 0) { const i = p.inv.indexOf(h); if (i >= 0) p.inv[i] = null; setHeldVisual(p); }
+  }
+  return _playerControlXP(p);
+};
+function giveXPStacks(m, stacks) {
+  if (!m.bag) m.bag = new Array(27).fill(null);
+  for (let s = 0; s < stacks; s++) {
+    const i = m.inv.findIndex(x => !x);
+    if (i >= 0) m.inv[i] = { k: 'xp', n: 64 };
+    else { const j = m.bag.findIndex(x => !x); if (j >= 0) m.bag[j] = { k: 'xp', n: 64 }; }
+  }
+  m.kitProto = JSON.parse(JSON.stringify({ inv: m.inv, arrows: m.arrows }));
+  setHeldVisual(m);
+}
+const _startGameXP = startGame;
+startGame = function (...a) {
+  _startGameXP(...a);
+  if (game && typeof DNG !== 'undefined' && DNG && player) { giveXPStacks(player, 2); feed("You got 2 stacks of Bottles o' Enchanting: right-click one to repair your armour.", '#9aff5a'); }
+};
+G.startGame = startGame;
