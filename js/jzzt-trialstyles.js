@@ -71,6 +71,7 @@ function cartsTick() {
   }
 }
 // Dyna shoots a cart with an arrow
+function bsSeesSafe(b) { return typeof bsSees !== 'function' || bsSees(b); }
 function dynaShoot(b, c) {
   const sx = b.x, sy = b.y + b.eyeH - 0.1, sz = b.z, tx = c.x, ty = c.y + 0.6, tz = c.z, dx = tx - sx, dy = ty - sy, dz = tz - sz, d = Math.hypot(dx, dy, dz) || 1, v = 3;
   const a = { x: sx, y: sy, z: sz, vx: dx / d * v, vy: dy / d * v + 0.03 * d / v, vz: dz / d * v, shooter: b, crit: true, base: 2, inGround: false, life: 200, age: 0, ts: true };
@@ -132,13 +133,14 @@ botTick = function (b) {
   } else if (st === 'demo') {
     // kite at range, lay rail + TNT carts on your path, then shoot them when you get close
     if (b.onGround && !b._macePh) {
-      if (d < 5.5) b.in = { f: -1, s: (tick >> 4) & 1 ? 1 : -1, jump: false }; else if (d > 14) b.in = { f: 1, s: 0, jump: false };
+      if (d < 5.5) b.in = { f: -1, s: (tick >> 4) & 1 ? 1 : -1, jump: false }; else if (d > 11) b.in = { f: 1, s: 0, jump: false };
       else b.in = { f: 0, s: (tick >> 5) & 1 ? 1 : -1, jump: false };
     }
     const mine = TS.carts.filter(c => c.owner === b);
-    if (mine.length < (hp < 10 ? 4 : 3) && d > 4 && d < 26 && tick >= (b._cartAt || 0) && b.onGround) {
-      const lead = 22, px = t.x + (t.vx || 0) * lead, pz = t.z + (t.vz || 0) * lead, jx = (Math.random() - 0.5) * 3, jz = (Math.random() - 0.5) * 3;
-      if (placeCart(b, px + jx, pz + jz, t.y)) { b._cartAt = tick + (hp < 10 ? 45 : 70) + ((Math.random() * 40) | 0); swing(b); if (Math.random() < 0.4) dgLine(b, 'land'); }
+    // he lays a rail + TNT cart right next to himself, on the line towards you (he has to be close to place it: no placing from 20 blocks away)
+    if (mine.length < (hp < 10 ? 4 : 3) && d > 5 && d < 15 && tick >= (b._cartAt || 0) && b.onGround && bsSeesSafe(b)) {
+      const ux = dx / d, uz = dz / d, off = 3.2 + Math.random() * 1.8, jit = (Math.random() - 0.5) * 3, cx = b.x + ux * off - uz * jit, cz = b.z + uz * off + ux * jit;
+      if (placeCart(b, cx, cz, b.y)) { b._cartAt = tick + (hp < 10 ? 50 : 80) + ((Math.random() * 40) | 0); swing(b); if (Math.random() < 0.4) dgLine(b, 'land'); }
       else b._cartAt = tick + 15;
     }
     if (tick >= (b._shootAt || 0)) {
