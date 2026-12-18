@@ -11,10 +11,10 @@
 // You heal a bit between trials. The dungeon walls can't be mined. Dark fog, no sky, and you carry a flickering torch.
 // Setting: just pick the mode (offline only). CFG.dungeonAura = false turns the boss pulse off.
 if (CFG.dungeonAura === undefined) CFG.dungeonAura = true; DEF.dungeonAura = true;
-const DG = { G: 3, RW: 38, N: 5, WZ: 44, H: 28, GZ0: 19, GZ1: 25, GY1: 12, MID: 22 };   // floor, room pitch, trials, depth, interior height, gate z-range, gate top, middle z
+const DG = { G: 3, RW: 38, N: 6, WZ: 44, H: 28, GZ0: 19, GZ1: 25, GY1: 12, MID: 22 };   // floor, room pitch, trials, depth, interior height, gate z-range, gate top, middle z
 const dgWall = k => DG.RW * k;                                                    // x of wall plane k (0 .. 5)
 function genDungeon(seed) {
-  srand(seed); allocWorld(dgWall(5) + 1, DG.G + DG.H + 16, DG.WZ); VOID_Y = -30;
+  srand(seed); allocWorld(dgWall(DG.N) + 1, DG.G + DG.H + 16, DG.WZ); VOID_Y = -30;
   const G = DG.G, H = DG.H, TOP = G + H, DS = B.DEEPSLATE, NB = B.NETHER_BRICK, OB = B.OBSIDIAN, GS = B.GLOWSTONE, CB = B.COBBLE, WR = B.WOOL_R;
   const fill = (x0, x1, y0, y1, z0, z1, id) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) rawSet(x, y, z, id); };
   fill(0, WX - 1, 0, 2, 0, WZ - 1, B.BEDROCK);
@@ -96,7 +96,14 @@ function genDungeon(seed) {
       for (const x of [x0 + 9, x0 + 16, x0 + 23, x0 + 30]) for (const z of [M - 9, M + 9]) chand(x, z, 9);
       for (const x of [x0 + 12, x0 + 19, x0 + 26]) for (let z = 17; z <= 27; z += 5) { rawSet(x, G + 2, z, WB); rawSet(x, G + 3, z, WB); }
       knight(x0 + 4, 1, 'sword'); knight(x0 + 4, -1, 'shield'); knight(x0 + 34, 1, 'shield'); knight(x0 + 34, -1, 'sword');
-    } else {                                                                       // V · THE WARDEN'S THRONE: ritual circle, dais, colossus, and four high perches to dive from
+    } else if (r === 4) {                                                          // V · THE CHESSBOARD: a checkered floor, two twin plinths, slim pillars (the twins' room)
+      for (let x = x0; x <= x1; x++) for (let z = 3; z <= WZ - 4; z++) if (!(z >= DG.GZ0 && z <= DG.GZ1 && (x < x0 + 4 || x > x1 - 4))) rawSet(x, G, z, ((((x - x0) / 3) | 0) + ((z / 3) | 0)) & 1 ? OB : NB);
+      for (const pz of [M - 9, M + 9]) { fill(x0 + 14, x0 + 22, G + 1, G + 1, pz - 3, pz + 3, DS); fill(x0 + 15, x0 + 21, G + 2, G + 2, pz - 2, pz + 2, NB); rawSet(x0 + 18, G + 3, pz, GS); }
+      for (const px of [x0 + 7, x0 + 29]) for (const pz of [9, WZ - 10]) pillar(px, pz, true);
+      for (const px of [x0 + 7, x0 + 29]) arch(px, 9, WZ - 10);
+      for (const x of [x0 + 10, x0 + 18, x0 + 26]) for (const z of [M - 4, M + 4]) chand(x, z, 9);
+      knight(x0 + 18, 1, 'shield'); knight(x0 + 18, -1, 'shield');
+    } else {                                                                       // VI · THE WARDEN'S THRONE: ritual circle, dais, colossus, and four high perches to dive from
       const mx = x0 + 17;
       for (let x = x0; x <= x1; x++) for (let z = 2; z <= WZ - 3; z++) {
         const d = Math.hypot(x - mx, z - M), an = Math.atan2(z - M, x - mx);
@@ -137,7 +144,7 @@ function genDungeon(seed) {
 NEW_MAPS.dungeon = genDungeon;
 ATMO.dungeon = { bg: 0x040104, fog: 0x0b0408, near: 6, far: 46, sky: false, tint: 0.8, light: 0.6 };
 (function () {
-  const m = MENU[0].rows.find(x => x[0] === 'map'); if (m && !m[3].some(o => o[0] === 'dungeon')) m[3].push(['dungeon', 'Dungeon (dark, 5 great halls)']);
+  const m = MENU[0].rows.find(x => x[0] === 'map'); if (m && !m[3].some(o => o[0] === 'dungeon')) m[3].push(['dungeon', 'Dungeon (dark, 6 great halls)']);
   const r = MENU[0].rows.find(x => x[0] === 'mode'); if (r && !r[3].some(o => o[0] === 'dungeon')) r[3].push(['dungeon', 'Dungeon (5 trials + boss)']);
 })();
 
@@ -151,8 +158,13 @@ const DG_SPECS = [
     extra: [{ k: 'pearl', n: 4 }, { k: 'wind', n: 4 }], shield: true },
   { room: 3, label: 'Elite',   n: 1, skill: 0.88, aggro: 1,    armor: 'netherite', prot: 3, tier: 'netherite', sharp: 3, gap: 4, totems: 2, dmg: 1.6, style: 'trapper', title: 'the Trapper', names: ['Kage'], ambush: true,
     extra: [{ k: 'mace' }, { k: 'wind', n: 8 }, { k: 'pearl', n: 4 }, { k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'block', id: B.WEB, n: 14 }], shield: true },
+  // the twins (room 5): two fighters whose styles work together (see jzzzz-twins.js): the Weaver webs you, the Breaker dives on you while you're stuck
+  { room: 4, label: 'Weaver', n: 1, skill: 0.84, aggro: 1, armor: 'netherite', prot: 3, tier: 'netherite', sharp: 3, gap: 4, totems: 2, dmg: 1.3, style: 'trapper', title: 'the Weaver', names: ['Silk'],
+    extra: [{ k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'block', id: B.WEB, n: 24 }, { k: 'pearl', n: 2 }, { k: 'mace' }, { k: 'wind', n: 8 }], shield: true },
+  { room: 4, label: 'Breaker', n: 1, skill: 0.86, aggro: 1, armor: 'netherite', prot: 3, tier: 'netherite', sharp: 3, gap: 4, totems: 2, dmg: 1.5, style: 'hunter', title: 'the Breaker', names: ['Maul'],
+    extra: [{ k: 'mace' }, { k: 'wind', n: 16 }, { k: 'pearl', n: 2 }, { k: 'axe', tier: 'netherite', sharp: 2 }], shield: true },
   // the boss: a duel against the best player in the game
-  { room: 4, label: 'THE WARDEN', n: 1, boss: true, skill: 1, aggro: 1, armor: 'netherite', prot: 3, tier: 'netherite', sharp: 4, gap: 5, totems: 4, dmg: 1.4, style: 'warden', title: 'guardian of the fifth trial', shield: true,
+  { room: 5, label: 'THE WARDEN', n: 1, boss: true, skill: 1, aggro: 1, armor: 'netherite', prot: 3, tier: 'netherite', sharp: 4, gap: 5, totems: 4, dmg: 1.4, style: 'warden', title: 'guardian of the last trial', shield: true,
     extra: [{ k: 'mace' }, { k: 'wind', n: 24 }, { k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'block', id: B.WEB, n: 10 }] }
 ];
 // ---------- everyone is a named character with their own skin ----------
@@ -174,6 +186,8 @@ const DG_LOOKS = {
             { tone: '#e8e0e8', hair: 'short', hairCol: '#0a0a0a', eye: '#ff2a2a', shirt: '#14141a', outfit: 'jacket', accent: '#b0202a', pants: '#14141a', shoes: '#0a0a0a', cape: '#7a0a1a', capeDesign: 1 },
             { tone: '#e6b893', hair: 'cap', hatCol: '#b0202a', hairCol: '#1a1008', eye: '#2a1a0a', shirt: '#1a1a22', outfit: 'jacket', accent: '#b0202a', pants: '#101018', shoes: '#101018', cape: '#b0202a', capeDesign: 2 },
             { tone: '#2a2a30', hair: 'beanie', hatCol: '#0b0b0e', mask: true, maskCol: '#0b0b0e', eye: '#ff2a2a', shirt: '#0b0b0e', outfit: 'jacket', accent: '#3a0a0a', pants: '#0b0b0e', shoes: '#0b0b0e', cape: '#0b0b0e', capeDesign: 2 }],
+  Weaver:  [{ tone: '#e6b893', hair: 'long', hairCol: '#d8d8e8', eye: '#8a5aff', shirt: '#2a1a4a', outfit: 'hoodie', accent: '#b08aff', pants: '#1a1230', shoes: '#120c22', cape: '#3a2a6a', capeDesign: 1 }],
+  Breaker: [{ tone: '#8a5a3c', hair: 'buzz', hairCol: '#0a0a0a', eye: '#ff6a2a', beard: true, shirt: '#3a1a10', outfit: 'jacket', accent: '#ff8a2a', pants: '#1a1210', shoes: '#0e0a08', cape: '#5a2210', capeDesign: 2 }],
   'THE WARDEN': [{ tone: '#8a1414', hair: 'mohawk', hairCol: '#1a0a08', eye: '#ffd23a', acc: 'horns', shirt: '#14080a', outfit: 'jacket', accent: '#ff3a1a', pants: '#1a0808', shoes: '#0a0404', cape: '#3a0a0a', capeDesign: 3 }]
 };
 const _botLookDG = botLook;
@@ -182,7 +196,7 @@ botLook = function (e) {
   if (!L) return _botLookDG(e);
   return Object.assign({ seed: e.name, hairCol: '#0a0a0a', hatCol: '#101014', eye: '#2a1a0a', hair: 'short', shades: false, mask: false, maskCol: '#1a1a1a', beard: false, emblem: 'star', acc: null, look: e.name }, L);
 };
-const DG_TRIAL = ['I · THE BRAWLER', 'II · THE HUNTER', 'III · THE DEMOLITIONIST', 'IV · THE TRAPPER', 'V · THE WARDEN'];
+const DG_TRIAL = ['I · THE BRAWLER', 'II · THE HUNTER', 'III · THE DEMOLITIONIST', 'IV · THE TRAPPER', 'V · THE TWINS', 'VI · THE WARDEN'];
 let DNG = null;                                                                    // { cleared:[..], pending, torch, aura..., }
 const dgRoomOf = x => clamp(Math.floor(x / DG.RW), 0, DG.N - 1);
 const dgBots = () => mobs.filter(m => m._dg);
@@ -232,7 +246,7 @@ startGame = function (...a) {
   }
   spawnPoint(player, [4.5, G + 1, DG.MID + 0.5]); player.yaw = player.pyaw = -90; player.pitch = 0;
   dgAtmosphere();
-  feed('DUNGEON: five duels, one opponent at a time. Win to open the next gate.', '#ff6a4a');
+  feed('DUNGEON: four duels, a two-on-one, then the Warden. Win to open the next gate.', '#ff6a4a');
   centerMsg('TRIAL I', 'THE GRUNTS');
   setTimeout(() => { if (game && !game.over && DNG) centerMsg('', ''); }, 2200);
 };
