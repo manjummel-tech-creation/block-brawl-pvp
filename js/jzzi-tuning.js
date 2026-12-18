@@ -5,7 +5,7 @@
 //    shorter (peak ~6 blocks for a 45 degree throw instead of ~19, range ~24 blocks): you no longer fly up into the sky.
 // Settings: CFG.maceBounceLow / CFG.maceMore / CFG.pearlLow (all default on).
 for (const k of ['maceBounceLow', 'maceMore', 'pearlLow']) { DEF[k] = true; if (CFG[k] === undefined) CFG[k] = true; }
-const MT = { bounce: 0.65, dmg: 1.2, pearlV: 0.7, pearlG: 0.02 };
+const MT = { bounce: 0.65, dmg: 1.2, pearlV: 1.0, pearlG: 0.03 };   // pearls are back at vanilla numbers: 1.5 blocks/tick, gravity 0.03 (steep throws are slowed by jzzzzzz-windpearl.js)
 const _attackMT = attack;
 attack = function (a, t, reach) {
   const mace = !!(a.held && a.held.k === 'mace'), vy0 = a.vy;
