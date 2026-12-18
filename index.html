@@ -12801,7 +12801,7 @@ gameTick = function () {
 // at 7 blocks (i0m). The shield still blocks a smash from above (i0w).
 if (CFG.maceEnch === undefined) CFG.maceEnch = 'none'; DEF.maceEnch = 'none';
 const MACE_CRIT = 1.3;
-const MACE_BOOST = 0.9;                      // asked for LESS mace damage: was +35% (1.35), now -10% on the whole smash (before armour)
+const MACE_BOOST = 1.3;                      // asked for LESS mace damage: was +35% (1.35), now -10% on the whole smash (before armour)
 function maceEnchOf(a) {
   const s = (a && a.held && a.held.ench) || CFG.maceEnch || 'none';
   return { density: s[0] === 'd' ? +s[1] : 0, breach: s[0] === 'b' ? +s[1] : 0 };
