@@ -120,10 +120,10 @@ botTick = function (b) {
   if (st === 'brawler') {
     if (d < 3.4 && b.onGround && tick >= (b._jc || 0) && !b._macePh) { b.in = Object.assign({}, b.in || {}, { f: 1, jump: true }); b._jc = tick + 12 + ((Math.random() * 8) | 0); }
     if (hp < 12) b.sprinting = true;
-  } else if (st === 'hunter' || st === 'trapper') {
+  } else if (st === 'hunter' || st === 'trapper' || st === 'demo') {
     if (hasMace && hasWind && !b._macePh && b.onGround && hp >= 7 && d > 1.5 && d < 6.5 && Math.abs(dy) < 2.2 && tick >= (b._tsCombo || 0) && typeof botThrowWind === 'function') {
       b._tsCombo = tick + 8;
-      if (Math.random() < (st === 'hunter' ? 0.12 : 0.07) + (t.inWeb ? 0.15 : 0) + (tick - (b._ambushAt || -999) < 220 ? 0.3 : 0) && botThrowWind(b, 89)) { b._macePh = 'dive'; b._maceCD = tick + 60; b._mpCD = tick + 100; b._tsCombo = tick + 90 + ((Math.random() * 50) | 0); b.windCD = 10; if (typeof rollDive === 'function') rollDive(b, t); }
+      if (Math.random() < (st === 'hunter' ? 0.12 : st === 'demo' ? 0.1 : 0.07) + (t.inWeb ? 0.15 : 0) + (tick - (b._ambushAt || -999) < 220 ? 0.3 : 0) && botThrowWind(b, 89)) { b._macePh = 'dive'; b._maceCD = tick + 60; b._mpCD = tick + 100; b._tsCombo = tick + 90 + ((Math.random() * 50) | 0); b.windCD = 10; if (typeof rollDive === 'function') rollDive(b, t); }
     }
     if (st === 'trapper') {
       b._webHum = 0;
@@ -135,17 +135,16 @@ botTick = function (b) {
         b._pearlAt = tick + 300; b.select(pi); aimAt(b, t.x, t.y + 1, t.z, true); b.pitch = clamp(b.pitch - 6 - d * 0.35, -89, 89); b.inv[pi].n--; if (b.inv[pi].n <= 0) b.inv[pi] = null; throwPearl(b); b._reslot = tick + 4;
       }
     }
-  } else if (st === 'demo') {
-    // kite at range, lay rail + TNT carts on your path, then shoot them when you get close
-    if (b.onGround && !b._macePh) {
-      if (d < 5.5) b.in = { f: -1, s: (tick >> 4) & 1 ? 1 : -1, jump: false }; else if (d > 11) b.in = { f: 1, s: 0, jump: false };
-      else b.in = { f: 0, s: (tick >> 5) & 1 ? 1 : -1, jump: false };
-    }
+  }
+  if (st === 'demo') {
+    // Dyna fights like a real duelist (sword, crits, mace + wind-charge dives from the combo block above) and uses the carts as a trick, not as his whole game:
+    // he only lays one when you're 6-13 blocks away, never more than two, and he never gets within 3 of his own cart
+    if (b.onGround && !b._macePh && d < 3.2 && tick >= (b._jc || 0)) { b.in = Object.assign({}, b.in || {}, { f: 1, jump: true }); b._jc = tick + 14 + ((Math.random() * 8) | 0); }   // jump-crits
     const mine = TS.carts.filter(c => c.owner === b);
     // he lays a rail + TNT cart right next to himself, on the line towards you (he has to be close to place it: no placing from 20 blocks away)
-    if (mine.length < (hp < 10 ? 4 : 3) && d > 5 && d < 15 && tick >= (b._cartAt || 0) && b.onGround && bsSeesSafe(b)) {
+    if (mine.length < 2 && d > 6 && d < 13 && tick >= (b._cartAt || 0) && b.onGround && bsSeesSafe(b)) {
       const ux = dx / d, uz = dz / d, off = 3.2 + Math.random() * 1.8, jit = (Math.random() - 0.5) * 3, cx = b.x + ux * off - uz * jit, cz = b.z + uz * off + ux * jit;
-      if (placeCart(b, cx, cz, b.y)) { b._cartAt = tick + (hp < 10 ? 50 : 80) + ((Math.random() * 40) | 0); swing(b); if (Math.random() < 0.4) dgLine(b, 'land'); }
+      if (placeCart(b, cx, cz, b.y)) { b._cartAt = tick + 260 + ((Math.random() * 120) | 0); swing(b); if (Math.random() < 0.4) dgLine(b, 'land'); }
       else b._cartAt = tick + 15;
     }
     if (tick >= (b._shootAt || 0)) {

@@ -18005,7 +18005,7 @@ const DG_SPECS = [
   { room: 1, label: 'Soldier', n: 1, skill: 0.74, aggro: 0.95, armor: 'netherite', prot: 2, tier: 'netherite', sharp: 2, gap: 3, totems: 1, dmg: 1.5, style: 'hunter', title: 'the Hunter', names: ['Voss'], ambush: true,
     extra: [{ k: 'mace' }, { k: 'wind', n: 8 }, { k: 'pearl', n: 2 }], shield: true },
   { room: 2, label: 'Demolitionist', n: 1, skill: 0.80, aggro: 0.95, armor: 'netherite', prot: 3, tier: 'netherite', sharp: 2, gap: 4, totems: 2, dmg: 1.4, style: 'demo', title: 'the Demolitionist', names: ['Dyna'],
-    extra: [{ k: 'pearl', n: 4 }, { k: 'wind', n: 4 }], shield: true },
+    extra: [{ k: 'mace' }, { k: 'wind', n: 12 }, { k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'pearl', n: 2 }], shield: true },
   { room: 3, label: 'Elite',   n: 1, skill: 0.88, aggro: 1,    armor: 'netherite', prot: 3, tier: 'netherite', sharp: 3, gap: 4, totems: 2, dmg: 1.6, style: 'trapper', title: 'the Trapper', names: ['Kage'], ambush: true,
     extra: [{ k: 'mace' }, { k: 'wind', n: 8 }, { k: 'pearl', n: 4 }, { k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'block', id: B.WEB, n: 14 }], shield: true },
   // the twins (room 5): two fighters whose styles work together (see jzzzz-twins.js): the Weaver webs you, the Breaker dives on you while you're stuck
@@ -18328,6 +18328,103 @@ rebuildAll = function () {
   if (!rows.some(x => x[0] === 'arenaSize')) rows.splice(i + 1, 0, ['arenaSize', 'Arena size', 'ch', [['normal', 'Normal'], ['big', 'Big (x1.5)'], ['huge', 'Huge (x2)']]]);
 })();
 buildMenu();
+// ===== jzzq-caverns: rooms I-V are natural CAVES, not boxes: "the road to the forge" =====
+// Each chamber is re-carved as an irregular cavern: wavy walls, rolling ground (hills in gentle 1-block steps), a ragged ceiling with stalactites, glowing crystal veins,
+// and its own landmark:
+//   I   the Catacombs:   bone-pale rock, crypt slabs and boulders, webs in the dark corners, a stepped hollow
+//   II  the Grotto:      glittering pools and a stream you wade through, mossy mounds
+//   III the Forge Road:  two lava RIVERS crossing your road: you cross on narrow stone bridges (knock them in!), hot rock outcrops
+//   IV  the Pillar Cave: a forest of fat stalagmite columns reaching the roof, webs between them
+//   V   the Chessboard:  a wide black bowl with a rim of rock, two bottomless pits in the floor
+// Gate lanes, the entry strips next to the gates and the shrine pad stay flat so you can always get in and out. The Warden's throne is unchanged.
+const _genDungeonCV = genDungeon;
+genDungeon = function (seed) {
+  _genDungeonCV(seed);
+  const G = DG.G, H = DG.H, TOP = G + H, M = DG.MID, WZ_ = DG.WZ;
+  const DS = B.DEEPSLATE, NB = B.NETHER_BRICK, OB = B.OBSIDIAN, GS = B.GLOWSTONE, CB = B.COBBLE, WA = B.WATER, LV = B.LAVA || B.OBSIDIAN, WB = B.WEB, ST = B.STONE, BR = B.BRICK;
+  const lp = (a, b, t) => a + (b - a) * t;
+  const hash = (a, b, s) => { const n = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); };
+  const vn = (x, z, s) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf); return lp(lp(hash(xi, zi, s), hash(xi + 1, zi, s), u), lp(hash(xi, zi + 1, s), hash(xi + 1, zi + 1, s), u), v); };
+  for (let r = 0; r < DG.N - 1; r++) {
+    const x0 = dgWall(r) + 1, x1 = dgWall(r + 1) - 1, W = x1 - x0 + 1, s = r * 17 + (seed % 97 | 0), pal = [[CB, DS, CB], [DS, ST, DS], [NB, OB, NB], [DS, CB, DS], [OB, NB, OB]][r];
+    // ---- wipe the interior (keep the entry columns x0 and x1: the ambush shutters live there), refill with rock ----
+    for (let x = x0 + 1; x <= x1 - 1; x++) for (let z = 0; z < WZ_; z++) for (let y = G; y <= TOP + 1; y++) rawSet(x, y, z, DS);
+    // ---- shape: wavy side walls, ground height, ceiling ----
+    const lo = lx => 3 + Math.round(5 * vn(lx / 6, 0, s)), hi = lx => 40 - Math.round(5 * vn(lx / 6, 9, s + 5));
+    const hts = []; for (let lx = 0; lx < W; lx++) { hts[lx] = []; for (let z = 0; z < WZ_; z++) hts[lx][z] = 0; }
+    const flat = (lx, z) => { const e = Math.min(lx, W - 1 - lx); return e < 6 || (e < 12 && z >= 14 && z <= 30) || (lx >= 2 && lx <= 7 && z >= 12 && z <= 32); };   // entrances & the shrine pad stay level
+    for (let lx = 0; lx < W; lx++) for (let z = 0; z < WZ_; z++) {
+      let h = Math.round(Math.max(0, 5.2 * vn(lx / 8, z / 8, s + 20) - 1.4));
+      if (r === 4) { const dd = Math.hypot(lx - W / 2, z - M); h = dd > 13 ? Math.min(4, Math.round((dd - 13) / 2.2)) : 0; }          // the chessboard: a flat bowl with a rim
+      hts[lx][z] = flat(lx, z) ? 0 : Math.min(4, h);
+    }
+    for (let pass = 0; pass < 6; pass++) for (let lx = 0; lx < W; lx++) for (let z = 0; z < WZ_; z++) {                                  // gentle slopes: never a step taller than one block
+      let h = hts[lx][z]; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = lx + dx, nz = z + dz; if (nx >= 0 && nx < W && nz >= 0 && nz < WZ_) h = Math.min(h, hts[nx][nz] + 1); } hts[lx][z] = h;
+    }
+    const open = (lx, z) => lx >= 0 && lx < W && z >= lo(lx) && z <= hi(lx);
+    const roof = (lx, z) => TOP - Math.round(6 * vn(lx / 6, z / 6, s + 40));
+    const carved = {};
+    for (let lx = 1; lx < W - 1; lx++) for (let z = 0; z < WZ_; z++) {
+      if (!open(lx, z)) continue;
+      const x = x0 + lx, h = hts[lx][z], top = roof(lx, z);
+      for (let y = G + 1 + h; y <= top; y++) rawSet(x, y, z, 0);
+      for (let y = G; y <= G + h; y++) rawSet(x, y, z, y === G + h ? pal[((lx >> 2) + (z >> 2)) & 1 ? 0 : 2] : pal[1]);
+      carved[lx + ',' + z] = h;
+    }
+    const cellOpen = (lx, z) => carved[lx + ',' + z] !== undefined;
+    const put = (lx, y, z, id) => rawSet(x0 + lx, y, z, id);
+    const floorY = (lx, z) => G + carved[lx + ',' + z];
+    // ---- stalactites, crystal veins, a few glowing roof stones ----
+    for (let lx = 2; lx < W - 2; lx++) for (let z = 3; z < WZ_ - 3; z++) {
+      if (!cellOpen(lx, z)) continue;
+      const hh = hash(lx, z, s + 60);
+      if (hh < 0.035) { const len = 2 + ((hash(lx, z, s + 61) * 4) | 0); for (let k = 0; k < len; k++) { const y = roof(lx, z) - k; if (y > floorY(lx, z) + 6) put(lx, y, z, DS); } }
+      else if (hh < 0.05) { put(lx, roof(lx, z) + 1, z, GS); }                                                        // glowing roof stone
+      else if (hh > 0.985) { const y = floorY(lx, z) + 1; put(lx, y, z, GS); if (hash(lx, z, s + 62) < 0.5) put(lx, y + 1, z, GS); }        // crystal on the ground
+    }
+    for (let lx = 1; lx < W - 1; lx++) for (let z = 2; z < WZ_ - 2; z += 1) {                                           // veins of glowstone in the walls
+      if (!open(lx, z) && (open(lx, z + 1) || open(lx, z - 1)) && hash(lx, z, s + 70) < 0.07) put(lx, G + 2 + ((hash(lx, z, s + 71) * 8) | 0), z, GS);
+    }
+    // ---- landmarks ----
+    const lane = z => z >= 16 && z <= 28, setTop = (lx, z, id) => { if (cellOpen(lx, z)) put(lx, floorY(lx, z), z, id); };
+    if (r === 0) {                                                                                                   // I · the Catacombs: slabs, boulders, webs
+      for (let k = 0; k < 9; k++) { const lx = 10 + ((hash(k, 1, s) * 22) | 0), z = 6 + ((hash(k, 2, s) * 30) | 0); if (lane(z) && lx < 12) continue; if (!cellOpen(lx, z) || !cellOpen(lx + 2, z)) continue; const y = floorY(lx, z) + 1; for (let d = 0; d < 3; d++) { put(lx + d, y, z, DS); } put(lx + 1, y + 1, z, CB); }
+      for (let k = 0; k < 6; k++) { const lx = 8 + ((hash(k, 3, s) * 24) | 0), z = 5 + ((hash(k, 4, s) * 32) | 0); if (!cellOpen(lx, z) || (lane(z) && lx < 14)) continue; const y = floorY(lx, z) + 1; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2 - (a & b); c++) if (cellOpen(lx + a, z + b)) put(lx + a, floorY(lx + a, z + b) + 1 + c, z + b, CB); }
+      for (const [lx, z] of [[4, 4], [W - 5, 4], [4, WZ_ - 5], [W - 5, WZ_ - 5]]) if (cellOpen(lx, z)) for (let y = roof(lx, z); y > roof(lx, z) - 6; y--) put(lx, y, z, WB);
+    } else if (r === 1) {                                                                                            // II · the Grotto: pools & a wading stream
+      for (let lx = 8; lx < W - 8; lx++) for (let z = 3; z < WZ_ - 3; z++) {
+        if (!cellOpen(lx, z)) continue;
+        const sx = 12 + 4 * Math.sin(z / 5.5), stream = Math.abs(lx - sx) < 1.7 && !(z >= 19 && z <= 25 && false), pool = vn(lx / 5, z / 5, s + 80) > 0.68 && (z < 15 || z > 29);
+        if (hts[lx][z] <= 1 && (stream || pool)) { for (let y = G; y <= G + hts[lx][z] + 1; y++) put(lx, y, z, y === G ? WA : (y === G + 1 && hts[lx][z] === 1 ? WA : 0)); }
+      }
+    } else if (r === 2) {                                                                                            // III · the Forge Road: lava rivers & bridges
+      for (const rc of [W * 0.34, W * 0.68]) for (let z = 2; z < WZ_ - 2; z++) {
+        const cx = rc + 2.2 * Math.sin(z / 4.2 + rc);
+        for (let lx = Math.floor(cx - 2); lx <= Math.ceil(cx + 2); lx++) {
+          if (!cellOpen(lx, z) || Math.abs(lx - cx) > 1.7) continue;
+          const bridge = z >= 19 && z <= 25;
+          if (bridge) { for (let y = G + 1; y <= G + 2; y++) put(lx, y, z, 0); put(lx, G, z, OB); if (z === 19 || z === 25) put(lx, G + 1, z, OB); }   // the bridge (low kerb on both sides)
+          else { for (let y = G + 1; y <= G + 8; y++) if (y > G) put(lx, y, z, 0); put(lx, G, z, LV); put(lx, G - 1, z, OB); }
+          hts[lx][z] = 0;
+        }
+      }
+      for (let k = 0; k < 10; k++) { const lx = 8 + ((hash(k, 5, s) * 22) | 0), z = 5 + ((hash(k, 6, s) * 32) | 0); if (cellOpen(lx, z) && !lane(z)) { const y = floorY(lx, z) + 1; put(lx, y, z, OB); put(lx, y + 1, z, NB); if (hash(k, 7, s) < 0.5) put(lx, y + 2, z, GS); } }
+    } else if (r === 3) {                                                                                            // IV · the Pillar Cave: fat stalagmite columns + webs
+      for (let k = 0; k < 15; k++) {
+        const lx = 7 + ((hash(k, 8, s) * 24) | 0), z = 4 + ((hash(k, 9, s) * 36) | 0); if (lane(z) && (lx < 10 || lx > W - 10)) continue;
+        if (!cellOpen(lx, z) || !cellOpen(lx + 1, z + 1) || !cellOpen(lx - 1, z - 1)) continue;
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (Math.abs(a) + Math.abs(b) === 2 && hash(a, b, k) < 0.5) continue; if (!cellOpen(lx + a, z + b)) continue; for (let y = floorY(lx + a, z + b) + 1; y <= roof(lx + a, z + b); y++) put(lx + a, y, z + b, (y + k) % 7 === 0 ? CB : DS); }
+      }
+      for (let k = 0; k < 14; k++) { const lx = 8 + ((hash(k, 10, s) * 22) | 0), z = 6 + ((hash(k, 11, s) * 30) | 0); if (cellOpen(lx, z) && !getB(x0 + lx, floorY(lx, z) + 2, z)) { put(lx, floorY(lx, z) + 2, z, WB); put(lx, floorY(lx, z) + 3, z, WB); } }
+    } else {                                                                                                         // V · the Chessboard: black & red squares in the bowl
+      for (let lx = 1; lx < W - 1; lx++) for (let z = 3; z < WZ_ - 3; z++) if (cellOpen(lx, z) && hts[lx][z] === 0) put(lx, G, z, ((((lx / 3) | 0) + ((z / 3) | 0)) & 1) ? OB : NB);
+      for (const [lx, z] of [[W / 2 | 0, M - 12], [W / 2 | 0, M + 12], [(W / 2 | 0) - 11, M], [(W / 2 | 0) + 11, M]]) if (cellOpen(lx, z)) { const y = floorY(lx, z) + 1; for (let k = 0; k < 6; k++) put(lx, y + k, z, k === 5 ? GS : OB); }   // four lit obelisks
+    }
+    // ---- keep the entry strips and the gate lane tidy: air above the lane right at the gates ----
+    for (const x of [x0 + 1, x0 + 2, x1 - 1, x1 - 2]) for (let z = DG.GZ0; z <= DG.GZ1; z++) for (let y = G + 1; y <= DG.GY1; y++) rawSet(x, y, z, 0);
+  }
+};
+NEW_MAPS.dungeon = genDungeon;
 // ===== jzzr-cutscenes: short cinematic camera scenes (black bars, title card, press any key / click to skip) =====
 //  - MATCH INTRO: right after the "get ready" screen, the camera sweeps over the arena in an orbit, swoops down and settles behind you, with a title card
 //    (map, mode, who you're up against). In the Dungeon it's a slow circle round you in the first chamber instead.
@@ -18680,10 +18777,10 @@ botTick = function (b) {
   if (st === 'brawler') {
     if (d < 3.4 && b.onGround && tick >= (b._jc || 0) && !b._macePh) { b.in = Object.assign({}, b.in || {}, { f: 1, jump: true }); b._jc = tick + 12 + ((Math.random() * 8) | 0); }
     if (hp < 12) b.sprinting = true;
-  } else if (st === 'hunter' || st === 'trapper') {
+  } else if (st === 'hunter' || st === 'trapper' || st === 'demo') {
     if (hasMace && hasWind && !b._macePh && b.onGround && hp >= 7 && d > 1.5 && d < 6.5 && Math.abs(dy) < 2.2 && tick >= (b._tsCombo || 0) && typeof botThrowWind === 'function') {
       b._tsCombo = tick + 8;
-      if (Math.random() < (st === 'hunter' ? 0.12 : 0.07) + (t.inWeb ? 0.15 : 0) + (tick - (b._ambushAt || -999) < 220 ? 0.3 : 0) && botThrowWind(b, 89)) { b._macePh = 'dive'; b._maceCD = tick + 60; b._mpCD = tick + 100; b._tsCombo = tick + 90 + ((Math.random() * 50) | 0); b.windCD = 10; if (typeof rollDive === 'function') rollDive(b, t); }
+      if (Math.random() < (st === 'hunter' ? 0.12 : st === 'demo' ? 0.1 : 0.07) + (t.inWeb ? 0.15 : 0) + (tick - (b._ambushAt || -999) < 220 ? 0.3 : 0) && botThrowWind(b, 89)) { b._macePh = 'dive'; b._maceCD = tick + 60; b._mpCD = tick + 100; b._tsCombo = tick + 90 + ((Math.random() * 50) | 0); b.windCD = 10; if (typeof rollDive === 'function') rollDive(b, t); }
     }
     if (st === 'trapper') {
       b._webHum = 0;
@@ -18695,17 +18792,16 @@ botTick = function (b) {
         b._pearlAt = tick + 300; b.select(pi); aimAt(b, t.x, t.y + 1, t.z, true); b.pitch = clamp(b.pitch - 6 - d * 0.35, -89, 89); b.inv[pi].n--; if (b.inv[pi].n <= 0) b.inv[pi] = null; throwPearl(b); b._reslot = tick + 4;
       }
     }
-  } else if (st === 'demo') {
-    // kite at range, lay rail + TNT carts on your path, then shoot them when you get close
-    if (b.onGround && !b._macePh) {
-      if (d < 5.5) b.in = { f: -1, s: (tick >> 4) & 1 ? 1 : -1, jump: false }; else if (d > 11) b.in = { f: 1, s: 0, jump: false };
-      else b.in = { f: 0, s: (tick >> 5) & 1 ? 1 : -1, jump: false };
-    }
+  }
+  if (st === 'demo') {
+    // Dyna fights like a real duelist (sword, crits, mace + wind-charge dives from the combo block above) and uses the carts as a trick, not as his whole game:
+    // he only lays one when you're 6-13 blocks away, never more than two, and he never gets within 3 of his own cart
+    if (b.onGround && !b._macePh && d < 3.2 && tick >= (b._jc || 0)) { b.in = Object.assign({}, b.in || {}, { f: 1, jump: true }); b._jc = tick + 14 + ((Math.random() * 8) | 0); }   // jump-crits
     const mine = TS.carts.filter(c => c.owner === b);
     // he lays a rail + TNT cart right next to himself, on the line towards you (he has to be close to place it: no placing from 20 blocks away)
-    if (mine.length < (hp < 10 ? 4 : 3) && d > 5 && d < 15 && tick >= (b._cartAt || 0) && b.onGround && bsSeesSafe(b)) {
+    if (mine.length < 2 && d > 6 && d < 13 && tick >= (b._cartAt || 0) && b.onGround && bsSeesSafe(b)) {
       const ux = dx / d, uz = dz / d, off = 3.2 + Math.random() * 1.8, jit = (Math.random() - 0.5) * 3, cx = b.x + ux * off - uz * jit, cz = b.z + uz * off + ux * jit;
-      if (placeCart(b, cx, cz, b.y)) { b._cartAt = tick + (hp < 10 ? 50 : 80) + ((Math.random() * 40) | 0); swing(b); if (Math.random() < 0.4) dgLine(b, 'land'); }
+      if (placeCart(b, cx, cz, b.y)) { b._cartAt = tick + 260 + ((Math.random() * 120) | 0); swing(b); if (Math.random() < 0.4) dgLine(b, 'land'); }
       else b._cartAt = tick + 15;
     }
     if (tick >= (b._shootAt || 0)) {
@@ -19020,53 +19116,6 @@ gameTick = function () {
     if (m.y > top - 0.5 && m._lidX !== undefined) { m.x = m._lidX; m.y = m._lidY; m.z = m._lidZ; m.vx = m.vy = m.vz = 0; m.fallDistance = 0; }
   }
 };
-// ===== jzzz-roomlayouts: every dungeon room gets its OWN layout, not just its own decoration =====
-//  I   crypt:      an H of tall cover walls down the middle (duck behind them, shoulder-barge round them)
-//  II  flooded:    two stepped stone islands in the middle of the hall, glowstone lamps on top (high ground over the water)
-//  III forge:      a raised forge dais in the middle with a lava pool in its heart, a lava moat is already at the sides
-//  IV  colonnade:  upper galleries along both long walls (reached by stairs) for dives from above
-//  V   throne:     unchanged (ritual circle, dais, perch towers)
-// Everything stays out of the gate corridor and away from the walls the ambushers use.
-const _genDungeonRL = genDungeon;
-genDungeon = function (seed) {
-  _genDungeonRL(seed);
-  const G = DG.G, M = DG.MID, DS = B.DEEPSLATE, NB = B.NETHER_BRICK, OB = B.OBSIDIAN, GS = B.GLOWSTONE, CB = B.COBBLE, LV = B.LAVA || B.OBSIDIAN;
-  const fill = (xa, xb, ya, yb, za, zb, id, airOnly) => { for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) for (let z = za; z <= zb; z++) if (!airOnly || !getB(x, y, z)) rawSet(x, y, z, id); };
-  const hallX0 = r => dgWall(r) + 1;
-  // I · crypt: cover walls
-  { const x0 = hallX0(0);
-    fill(x0 + 13, x0 + 25, G + 1, G + 3, M - 6, M - 6, DS); fill(x0 + 13, x0 + 25, G + 1, G + 3, M + 6, M + 6, DS);
-    fill(x0 + 13, x0 + 13, G + 1, G + 3, M - 6, M - 3, DS); fill(x0 + 13, x0 + 13, G + 1, G + 3, M + 3, M + 6, DS);
-    fill(x0 + 25, x0 + 25, G + 1, G + 3, M - 6, M - 3, DS); fill(x0 + 25, x0 + 25, G + 1, G + 3, M + 3, M + 6, DS);
-    for (const [x, z] of [[x0 + 13, M - 6], [x0 + 25, M - 6], [x0 + 13, M + 6], [x0 + 25, M + 6]]) rawSet(x, G + 4, z, GS);
-  }
-  // II · flooded: stepped islands
-  { const x0 = hallX0(1);
-    for (const cx of [x0 + 13, x0 + 27]) {
-      fill(cx - 4, cx + 4, G + 1, G + 1, M - 4, M + 4, NB); fill(cx - 3, cx + 3, G + 2, G + 2, M - 3, M + 3, DS);
-      fill(cx - 1, cx + 1, G + 3, G + 3, M - 1, M + 1, NB); rawSet(cx, G + 4, M, GS);
-    }
-  }
-  // III · forge: raised dais with a lava pool
-  { const x0 = hallX0(2), cx = x0 + 18;
-    fill(cx - 6, cx + 6, G + 1, G + 1, M - 6, M + 6, NB); fill(cx - 5, cx + 5, G + 2, G + 2, M - 5, M + 5, OB);
-    fill(cx - 2, cx + 2, G + 2, G + 2, M - 2, M + 2, LV);
-    for (const [dx, dz] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) { fill(cx + dx, cx + dx, G + 3, G + 4, M + dz, M + dz, OB); rawSet(cx + dx, G + 5, M + dz, GS); }
-  }
-  // IV · colonnade: upper galleries (north: z 2..9, south: z 35..41), stairs in the middle
-  { const x0 = hallX0(3), Y = G + 9;
-    for (const [za, zb] of [[2, 9], [35, 41]]) {
-      fill(x0 + 18, x0 + 34, Y, Y, za, zb, NB, true);                                                    // slab east of the stairs (all depths)
-      fill(x0 + 3, x0 + 17, Y, Y, za === 2 ? 4 : 35, zb === 41 ? 40 : zb, NB, true);                    // slab west of them, leaving the stair lanes (z 2..3 / z 41) open
-      fill(x0 + 3, x0 + 34, Y + 1, Y + 1, za === 2 ? 9 : 35, za === 2 ? 9 : 35, DS, true);          // low parapet on the hall side
-    }
-    for (let i = 0; i < 9; i++) {                                                                      // stairs in the middle (clear of the statues): north 2 wide (z 2..3), south 1 wide (z 41)
-      fill(x0 + 9 + i, x0 + 9 + i, G + 1, G + 1 + i, 2, 3, NB, true);
-      fill(x0 + 9 + i, x0 + 9 + i, G + 1, G + 1 + i, 41, 41, NB, true);
-    }
-  }
-};
-NEW_MAPS.dungeon = genDungeon;
 // ===== jzzzz-ambushmix: ambushers are no longer predictable =====
 // Each ambusher secretly picks HOW he hunts, per match:
 //   gate  (40%): springs as you walk under him (the old way)      early (20%): springs as you approach the doorway
@@ -19334,36 +19383,6 @@ startGame = function (...a) { wpClear(); return _startGameWP(...a); };
 G.startGame = startGame;
 const _toMenuWP = toMenu;
 toMenu = function () { wpClear(); _toMenuWP(); };
-// ===== k3-roomshapes: more shapes (not just flat boxes) =====
-//  I   the crypt:     a sunken bier pit between the cover walls (stepped, 2 deep)
-//  II  flooded hall:  a water moat round each island, with a stone bridge across the middle
-//  IV  colonnade:     two long lane walls with gaps, so the hall splits into lanes
-// (The forge dais, the colonnade galleries, the twins' pits and the throne are in the other room files.)
-const _genDungeonK3 = genDungeon;
-genDungeon = function (seed) {
-  _genDungeonK3(seed);
-  const G = DG.G, M = DG.MID, DS = B.DEEPSLATE, NB = B.NETHER_BRICK, GS = B.GLOWSTONE, WA = B.WATER;
-  const air = (xa, xb, ya, yb, za, zb) => { for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) for (let z = za; z <= zb; z++) rawSet(x, y, z, 0); };
-  const put = (xa, xb, ya, yb, za, zb, id) => { for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) for (let z = za; z <= zb; z++) rawSet(x, y, z, id); };
-  { const x0 = dgWall(0) + 1;                                                     // I · sunken bier pit
-    air(x0 + 16, x0 + 22, G, G, M - 3, M + 3);
-    air(x0 + 17, x0 + 21, G - 1, G - 1, M - 2, M + 2); air(x0 + 18, x0 + 20, G - 2, G - 2, M - 1, M + 1);
-    rawSet(x0 + 19, G - 2, M, GS);
-  }
-  { const x0 = dgWall(1) + 1;                                                     // II · moats + a bridge
-    for (const cx of [x0 + 13, x0 + 27]) for (let x = cx - 8; x <= cx + 8; x++) for (let z = M - 8; z <= M + 8; z++) {
-      const dx = Math.abs(x - cx), dz = Math.abs(z - M), ch = Math.max(dx, dz);
-      if (ch >= 6 && ch <= 7 && Math.abs(z - M) > 1) rawSet(x, G, z, WA);       // the moat (3 wide stone bridge left along the middle)
-    }
-  }
-  { const x0 = dgWall(3) + 1;                                                     // IV · lane walls
-    for (const z of [15, 29]) for (let x = x0 + 8; x <= x0 + 28; x++) {
-      if ((x >= x0 + 12 && x <= x0 + 15) || (x >= x0 + 21 && x <= x0 + 24)) continue;     // gaps
-      put(x, x, G + 1, G + 4, z, z, DS); if ((x - x0) % 5 === 0) rawSet(x, G + 5, z, GS);
-    }
-  }
-};
-NEW_MAPS.dungeon = genDungeon;
 
 </script>
 </body></html>

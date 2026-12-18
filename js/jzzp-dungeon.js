@@ -155,7 +155,7 @@ const DG_SPECS = [
   { room: 1, label: 'Soldier', n: 1, skill: 0.74, aggro: 0.95, armor: 'netherite', prot: 2, tier: 'netherite', sharp: 2, gap: 3, totems: 1, dmg: 1.5, style: 'hunter', title: 'the Hunter', names: ['Voss'], ambush: true,
     extra: [{ k: 'mace' }, { k: 'wind', n: 8 }, { k: 'pearl', n: 2 }], shield: true },
   { room: 2, label: 'Demolitionist', n: 1, skill: 0.80, aggro: 0.95, armor: 'netherite', prot: 3, tier: 'netherite', sharp: 2, gap: 4, totems: 2, dmg: 1.4, style: 'demo', title: 'the Demolitionist', names: ['Dyna'],
-    extra: [{ k: 'pearl', n: 4 }, { k: 'wind', n: 4 }], shield: true },
+    extra: [{ k: 'mace' }, { k: 'wind', n: 12 }, { k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'pearl', n: 2 }], shield: true },
   { room: 3, label: 'Elite',   n: 1, skill: 0.88, aggro: 1,    armor: 'netherite', prot: 3, tier: 'netherite', sharp: 3, gap: 4, totems: 2, dmg: 1.6, style: 'trapper', title: 'the Trapper', names: ['Kage'], ambush: true,
     extra: [{ k: 'mace' }, { k: 'wind', n: 8 }, { k: 'pearl', n: 4 }, { k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'block', id: B.WEB, n: 14 }], shield: true },
   // the twins (room 5): two fighters whose styles work together (see jzzzz-twins.js): the Weaver webs you, the Breaker dives on you while you're stuck
