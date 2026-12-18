@@ -137,7 +137,7 @@ gameTick = function () {
 const _dieCUT = die;
 die = function (t, src) {
   _dieCUT(t, src);
-  if (t && t.boss && typeof DNG !== 'undefined' && DNG && game && !t.isPlayer) cutStart({ dur: 3.2, freeze: false, skip: true, pose: poseOrbit(t.x, t.y, t.z, 6, 4, 2.2, 1.2, Math.random() * 6, 1.6), caption: 'THE WARDEN HAS FALLEN' });
+  if (t && t.dead && t.boss && typeof DNG !== 'undefined' && DNG && game && !t.isPlayer) cutStart({ dur: 3.2, freeze: false, skip: true, pose: poseOrbit(t.x, t.y, t.z, 6, 4, 2.2, 1.2, Math.random() * 6, 1.6), caption: 'THE WARDEN HAS FALLEN' });
 };
 const _startGameCUT = startGame;
 startGame = function (...a) { cutEnd(true); cutBossSeen = false; return _startGameCUT(...a); };

@@ -153,7 +153,7 @@ const DG_SPECS = [
     extra: [{ k: 'mace' }, { k: 'wind', n: 8 }, { k: 'pearl', n: 4 }, { k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'block', id: B.WEB, n: 14 }], shield: true },
   // the boss: a duel against the best player in the game
   { room: 4, label: 'THE WARDEN', n: 1, boss: true, skill: 1, aggro: 1, armor: 'netherite', prot: 3, tier: 'netherite', sharp: 4, gap: 5, totems: 4, dmg: 1.4, style: 'warden', title: 'guardian of the fifth trial', shield: true,
-    extra: [{ k: 'mace' }, { k: 'wind', n: 16 }, { k: 'pearl', n: 8 }, { k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'block', id: B.WEB, n: 10 }] }
+    extra: [{ k: 'mace' }, { k: 'wind', n: 24 }, { k: 'axe', tier: 'netherite', sharp: 2 }, { k: 'block', id: B.WEB, n: 10 }] }
 ];
 // ---------- everyone is a named character with their own skin ----------
 const DG_LOOKS = {
@@ -397,7 +397,7 @@ updateModels = function (alpha) {
   if (DNG.torch) { DNG.torch.position.set(cp.x, cp.y + 0.3, cp.z); DNG.torch.intensity = 1.15 + Math.sin(now / 90) * 0.12 + Math.sin(now / 37) * 0.08; }
   const bo = mobs.find(m => m.boss && !m.dead);
   if (DNG.aura) {
-    DNG.aura.visible = !!bo && !bo._dg.wait;
+    DNG.aura.visible = false;      // no force-field bubble
     if (bo) { DNG.aura.position.set(bo.x, bo.y + 1.2, bo.z); const s = 1 + Math.sin(now / 160) * 0.08; DNG.aura.scale.set(s, s * 1.15, s); DNG.aura.material.opacity = 0.16 + 0.07 * Math.sin(now / 130); }
   }
   if (DNG.glow) { DNG.glow.intensity = bo && !bo._dg.wait ? 1.3 + Math.sin(now / 110) * 0.3 : 0; if (bo) DNG.glow.position.set(bo.x, bo.y + 1.5, bo.z); }

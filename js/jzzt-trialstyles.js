@@ -179,7 +179,7 @@ dealDamage = function (t, amt, src) {
 const _dieTS = die;
 die = function (t, src) {
   _dieTS(t, src);
-  if (!DNG || !t || !t._dg || t.isPlayer || !game) return;
+  if (!DNG || !t || !t._dg || t.isPlayer || !game || !t.dead) return;      // (a popped totem is not a death)
   burst(t.x, t.y + 1, t.z, 40, ['#ffffff', '#ffb04a', '#ff4a2a', '#222222'], 5, 1.2, 0.14, -0.5, 1); sfx('death', t.x, t.y, t.z, 0.8);
   dgLine(t, 'die');
 };
