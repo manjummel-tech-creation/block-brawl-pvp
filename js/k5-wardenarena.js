@@ -3,6 +3,7 @@
 const _genDungeonK5 = genDungeon;
 genDungeon = function (seed) {
   _genDungeonK5(seed);
+  if (!(DG.XTRA > 0)) return;                                                     // XTRA = 0: the throne hall keeps its original size
   const G = DG.G, TOP = G + DG.H, M = DG.MID, XT = DG.XTRA, x1 = dgWall(DG.N) - 1;
   const NB = B.NETHER_BRICK, OB = B.OBSIDIAN, GS = B.GLOWSTONE, DS = B.DEEPSLATE, WZ_ = WZ;
   const keep = [];                                                                // the dais + colossus (x1-14..x1), copied then moved east

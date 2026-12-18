@@ -17872,7 +17872,7 @@ buildMenu();
 // You heal a bit between trials. The dungeon walls can't be mined. Dark fog, no sky, and you carry a flickering torch.
 // Setting: just pick the mode (offline only). CFG.dungeonAura = false turns the boss pulse off.
 if (CFG.dungeonAura === undefined) CFG.dungeonAura = true; DEF.dungeonAura = true;
-const DG = { G: 3, RW: 38, N: 6, WZ: 44, H: 28, GZ0: 19, GZ1: 25, GY1: 12, MID: 22, XTRA: 18 };   // floor, room pitch, trials, depth, interior height, gate z-range, gate top, middle z
+const DG = { G: 3, RW: 38, N: 6, WZ: 44, H: 28, GZ0: 19, GZ1: 25, GY1: 12, MID: 22, XTRA: 0 };   // floor, room pitch, trials, depth, interior height, gate z-range, gate top, middle z
 const dgWall = k => DG.RW * k;                                                    // x of wall plane k (0 .. 5)
 function genDungeon(seed) {
   srand(seed); allocWorld(dgWall(DG.N) + 1 + DG.XTRA, DG.G + DG.H + 16, DG.WZ); VOID_Y = -30;
@@ -19444,6 +19444,7 @@ setTimeout(restoreSavedCfg, 0);
 const _genDungeonK5 = genDungeon;
 genDungeon = function (seed) {
   _genDungeonK5(seed);
+  if (!(DG.XTRA > 0)) return;                                                     // XTRA = 0: the throne hall keeps its original size
   const G = DG.G, TOP = G + DG.H, M = DG.MID, XT = DG.XTRA, x1 = dgWall(DG.N) - 1;
   const NB = B.NETHER_BRICK, OB = B.OBSIDIAN, GS = B.GLOWSTONE, DS = B.DEEPSLATE, WZ_ = WZ;
   const keep = [];                                                                // the dais + colossus (x1-14..x1), copied then moved east

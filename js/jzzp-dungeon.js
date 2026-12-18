@@ -11,7 +11,7 @@
 // You heal a bit between trials. The dungeon walls can't be mined. Dark fog, no sky, and you carry a flickering torch.
 // Setting: just pick the mode (offline only). CFG.dungeonAura = false turns the boss pulse off.
 if (CFG.dungeonAura === undefined) CFG.dungeonAura = true; DEF.dungeonAura = true;
-const DG = { G: 3, RW: 38, N: 6, WZ: 44, H: 28, GZ0: 19, GZ1: 25, GY1: 12, MID: 22, XTRA: 18 };   // floor, room pitch, trials, depth, interior height, gate z-range, gate top, middle z
+const DG = { G: 3, RW: 38, N: 6, WZ: 44, H: 28, GZ0: 19, GZ1: 25, GY1: 12, MID: 22, XTRA: 0 };   // floor, room pitch, trials, depth, interior height, gate z-range, gate top, middle z
 const dgWall = k => DG.RW * k;                                                    // x of wall plane k (0 .. 5)
 function genDungeon(seed) {
   srand(seed); allocWorld(dgWall(DG.N) + 1 + DG.XTRA, DG.G + DG.H + 16, DG.WZ); VOID_Y = -30;
