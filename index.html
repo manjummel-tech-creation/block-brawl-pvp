@@ -19181,7 +19181,7 @@ dealDamage = function (t, amt, src) {
 //  * a SHRINE in every hall, just inside the gate you came through (x0+3, z 16): stand on the glowing pad and you get Regeneration II.
 //    Each shrine holds 30 s of healing, then it goes dark. Only you can use it.
 //  * room V (the twins): two BOTTOMLESS PITS in the checkered floor, ringed in glowstone. Knock a twin in (mace dive, wind charge, a hit) and he's gone.
-//    (Careful: they work on you too.)
+//    (They hurt you too, but only for 10 damage, and you're put back on the rim.)
 const _genDungeonRP = genDungeon;
 genDungeon = function (seed) {
   _genDungeonRP(seed);
@@ -19209,9 +19209,16 @@ const _gameTickRP = gameTick;
 gameTick = function () {
   const t0 = tick; _gameTickRP();
   if (tick === t0 || !DNG || !game || game.over || !DG.shrines || !player) return;
-  for (const m of mobs) {                                                          // the bottomless pits: anyone who drops below the floor is gone
-    if (m.dead || m.y > DG.G - 1.5 || !DG.pits) continue;
-    if (DG.pits.some(p => m.x >= p[0] - 0.4 && m.x <= p[1] + 0.4 && m.z >= p[2] - 0.4 && m.z <= p[3] + 0.4)) { hurt(m, 999, { kind: 'void', att: m.lastAttacker || null }); if (m === player) continue; }
+  for (const m of mobs) {                                                          // the pits
+    if (m.dead || !DG.pits) continue;
+    const inPit = DG.pits.some(p => m.x >= p[0] - 0.4 && m.x <= p[1] + 0.4 && m.z >= p[2] - 0.4 && m.z <= p[3] + 0.4);
+    if (!inPit && m.onGround && m.y >= DG.G + 0.5) { m._safeX = m.x; m._safeY = m.y; m._safeZ = m.z; }
+    if (!inPit || m.y > DG.G - 1.5) continue;
+    if (m.isPlayer) {                                                              // you: 10 damage (a totem can save you), then you're put back on the rim
+      if (m._safeX === undefined) continue;
+      m.x = m._safeX; m.y = m._safeY; m.z = m._safeZ; m.vx = m.vy = m.vz = 0; m.fallDistance = 0; m.invul = 0;
+      hurt(m, 10, { kind: 'fall', bypass: true, att: m.lastAttacker || null }); feed('You fell into a pit!', '#ff7070');
+    } else hurt(m, 999, { kind: 'void', att: m.lastAttacker || null });            // the champions: gone
   }
   if (player.dead) return;
   for (const s of DG.shrines) {
