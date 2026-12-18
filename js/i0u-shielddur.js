@@ -1,11 +1,11 @@
 // ================= SHIELDS BREAK IN DUELS / 1v1 =================
-// In Duel 1v1 (and any moment when only two fighters are left alive) a shield can block 15 melee hits before it breaks for good:
+// In Duel 1v1 (and any moment when only two fighters are left alive) a shield can block 30 melee hits before it breaks for good:
 //   - each sword / axe / other melee hit it blocks costs 1 durability, a mace smash costs 2, an axe hit costs 3, arrows cost nothing
 //   - at 15 it breaks: the shield is gone (you / the bot stop being able to block) until the next life
 //   - your own shield durability shows on the HUD next to the shield slot (e.g. 11/15)
 // With three or more fighters alive shields stay unbreakable (an axe still disables them for 5 s).
-const SHIELD_HITS = 15;
-const shieldDuelOn = () => !!(game && !game.mafia && !game.over && (CFG.mode === 'duel' || mobs.filter(m => !m.dead).length === 2));
+const SHIELD_HITS = 30;
+const shieldDuelOn = () => !!(game && !game.mafia && !game.over && (CFG.mode === 'duel' || (typeof DNG !== 'undefined' && DNG) || mobs.filter(m => !m.dead).length === 2));
 function breakShield(t, by) {
   t.shield = false; lowerShield(t); t.shieldHits = 0;
   sfx('shieldBreak', t.x, t.y, t.z);

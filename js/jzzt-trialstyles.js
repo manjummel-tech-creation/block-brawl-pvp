@@ -56,6 +56,11 @@ function cartDetonate(c) {
     const d = Math.hypot(player.x - c.x, player.y + 0.9 - (c.y + 0.5), player.z - c.z);
     if (d < 4.6) { player.invul = 0; hurt(player, 2.5 + 6.5 * (1 - d / 4.6), { kind: 'explosion', att: c.owner, bypass: true }); knockback(player, 1.0, player.x - c.x, player.z - c.z); }
   }
+  for (const m of mobs) {                                                           // ...and it hurts the champions too (Dyna included) if they're too close
+    if (m.isPlayer || m.dead) continue;
+    const d = Math.hypot(m.x - c.x, m.y + 0.9 - (c.y + 0.5), m.z - c.z);
+    if (d < 4.6) { m.invul = 0; hurt(m, 2.5 + 6.5 * (1 - d / 4.6), { kind: 'explosion', att: null, bypass: true }); knockback(m, 1.0, m.x - c.x, m.z - c.z); }
+  }
   explode(c.x, c.y + 0.5, c.z, c.owner, 4.4);
   for (const o of TS.carts.slice()) if (Math.hypot(o.x - c.x, o.z - c.z) < 5.5) setTimeout(() => { if (DNG && game && !game.over) cartDetonate(o); }, 120);   // chain reaction
 }
