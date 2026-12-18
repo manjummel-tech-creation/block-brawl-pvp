@@ -12,6 +12,7 @@ windBurst = function (x, y, z, owner) {
     const v0 = pre.get(m); if (v0 === undefined || m.dead) continue;
     const gain = m.vy - v0;
     const pc = tick - (m._pearlLand || -999) < 50 && !m.onGround;                      // pearl, then a wind charge in the air: you go much higher
+    if (gain > 0.02 && pc) m._slowFall = tick + 110;                                   // and you float down slowly afterwards
     if (gain > 0.02) m.vy = pc ? Math.min(Math.max(v0, 2.1), v0 + gain * 1.3) : Math.min(Math.max(v0, WIND_VY_CAP2), v0 + gain * CFG.windLift2);
   }
 };
@@ -33,5 +34,19 @@ gameTick = function (...a) {
   const had = new Map(); for (const q of PEARLS) had.set(q, q.o);
   const r = _gameTickPL(...a);
   for (const [q, o] of had) if (!PEARLS.includes(q)) o._pearlLand = tick;
+  return r;
+};
+
+// after a pearl + wind charge you drift down: fall speed capped, fall damage shrinks while it lasts (about 5 s)
+const _gameTickSF = gameTick;
+gameTick = function (...a) {
+  const t0 = tick, r = _gameTickSF(...a);
+  if (tick === t0) return r;
+  for (const m of mobs) {
+    if (m.dead || !(m._slowFall > tick)) continue;
+    if (m.onGround || m.inWater) { m._slowFall = 0; continue; }
+    if (m.vy < -0.22) m.vy = -0.22 + (m.vy + 0.22) * 0.3;
+    if (m.fallDistance > 3) m.fallDistance = 3 + (m.fallDistance - 3) * 0.4;
+  }
   return r;
 };
