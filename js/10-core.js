@@ -21,6 +21,7 @@ const DEF = {
 };
 let CFG = Object.assign({}, DEF);
 try { Object.assign(CFG, JSON.parse(localStorage.getItem('blockbrawl_cfg') || '{}')); } catch (e) {}
+const CFG_BOOT = (() => { try { return JSON.parse(localStorage.getItem('blockbrawl_cfg') || '{}'); } catch (e) { return {}; } })();   // your saved settings exactly as they were when the page loaded
 function saveCfg() { try { localStorage.setItem('blockbrawl_cfg', JSON.stringify(CFG)); } catch (e) {} }
 let COMBAT18 = CFG.combat === '18';
 
