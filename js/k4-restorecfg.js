@@ -4,6 +4,7 @@ function restoreSavedCfg() {
   const sv = CFG_BOOT; if (!sv) return;
   for (const sec of MENU) for (const row of (sec.rows || [])) {
     const k = row[0], opts = row[3];
+    if (k === 'arenaSize' && !sv._arenaNormal) continue;                   // the one-time reset to Normal arena size wins over an old saved Big
     if (Array.isArray(opts) && Array.isArray(opts[0]) && sv[k] !== undefined && opts.some(o => o[0] === sv[k])) CFG[k] = sv[k];
   }
   try { saveCfg(); } catch (e) {}                 // (something at startup re-saved the reset value: save the restored one over it)

@@ -4,7 +4,8 @@
 // edge, and everyone's spawn ring spreads out with it. "Big" = x1.5 (about 2.2x the area), "Huge" = x2 (4x the area).
 // Not used for Sky Bridges (void islands), the Big House, the Dungeon, the huge worlds, or online matches (so everyone gets identical maps).
 // Setting: Match -> "Arena size" (default Big).
-if (CFG.arenaSize === undefined) CFG.arenaSize = 'big'; DEF.arenaSize = 'big';
+if (CFG.arenaSize === undefined) CFG.arenaSize = 'normal'; DEF.arenaSize = 'normal';
+if (!CFG._arenaNormal) { CFG.arenaSize = 'normal'; CFG._arenaNormal = 1; try { saveCfg(); } catch (e) {} }   // one-time: back to the original arena size (Big / Huge are still in the menu)
 const ARX = { pending: false };
 function arxExpand() {
   const f = { normal: 1, big: 1.5, huge: 2 }[CFG.arenaSize] || 1; if (f <= 1) return;
