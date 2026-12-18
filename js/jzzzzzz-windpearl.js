@@ -11,7 +11,8 @@ windBurst = function (x, y, z, owner) {
   for (const m of mobs) {
     const v0 = pre.get(m); if (v0 === undefined || m.dead) continue;
     const gain = m.vy - v0;
-    if (gain > 0.02) m.vy = Math.min(Math.max(v0, WIND_VY_CAP2), v0 + gain * CFG.windLift);
+    const pc = tick - (m._pearlLand || -999) < 50 && !m.onGround;                      // pearl, then a wind charge in the air: you go much higher
+    if (gain > 0.02) m.vy = pc ? Math.min(Math.max(v0, 2.1), v0 + gain * 1.3) : Math.min(Math.max(v0, WIND_VY_CAP2), v0 + gain * CFG.windLift);
   }
 };
 const _gameTickWP = gameTick;
@@ -23,5 +24,14 @@ gameTick = function (...a) {
     const sp = Math.hypot(q.vx, q.vy, q.vz) || 1, up = q.vy / sp;               // 1 = straight up
     if (up > 0.8) q.vy *= 1 - 0.2 * Math.pow((up - 0.8) / 0.2, 1.2);          // from ~53 degrees up: up to -20% per tick when vertical
   }
+  return r;
+};
+
+// remember when each mob's pearl lands, for the pearl-then-wind-charge boost above
+const _gameTickPL = gameTick;
+gameTick = function (...a) {
+  const had = new Map(); for (const q of PEARLS) had.set(q, q.o);
+  const r = _gameTickPL(...a);
+  for (const [q, o] of had) if (!PEARLS.includes(q)) o._pearlLand = tick;
   return r;
 };

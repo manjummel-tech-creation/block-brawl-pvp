@@ -4,6 +4,7 @@
 //  SONIC BOOM (about every 12-16 s, only from 7-22 blocks with a clear line): he stands still and charges (blue sparks); 1.7 s later a beam that
 //    ignores armour and shields. Break line of sight or sidestep it before it fires.
 Object.assign(DG_LINES['THE WARDEN'], { orb: ['Look up.', 'The sky answers me.'], sonic: ['Hear that?', 'Listen.'] });
+if (CFG.wardenSonic === undefined) CFG.wardenSonic = false;                      // the sonic boom beam is off: he fights with mace, wind charges and pearls like a PvP player
 const WP = { orbs: [], objs: [] };
 const wpMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 function wpClear() { for (const o of WP.objs) scene.remove(o); WP.objs.length = 0; WP.orbs.length = 0; }
@@ -92,7 +93,7 @@ botTick = function (b) {
       if (hp < 14) setTimeout(() => { if (DNG && game && !game.over && !b.dead && player && !player.dead) wpOrbital(b, player.x, player.z); }, 1100);     // below ~60%: a second one right behind it
       b._orbCD = tick + 1000 + ((Math.random() * 400) | 0);
     }
-    if (!b._sonic && !b._macePh && tick >= b._sonCD && d > 7 && d < 22 && b.onGround && (typeof bsSees !== 'function' || bsSees(b))) {
+    if (CFG.wardenSonic && !b._sonic && !b._macePh && tick >= b._sonCD && d > 7 && d < 22 && b.onGround && (typeof bsSees !== 'function' || bsSees(b))) {
       b._sonCD = tick + 720 + ((Math.random() * 300) | 0); b._sonic = { t0: tick, x: player.x, y: player.y + 1, z: player.z }; dgLine(b, 'sonic', 0.7);
     }
   }

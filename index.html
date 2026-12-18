@@ -17863,10 +17863,10 @@ buildMenu();
 // You heal a bit between trials. The dungeon walls can't be mined. Dark fog, no sky, and you carry a flickering torch.
 // Setting: just pick the mode (offline only). CFG.dungeonAura = false turns the boss pulse off.
 if (CFG.dungeonAura === undefined) CFG.dungeonAura = true; DEF.dungeonAura = true;
-const DG = { G: 3, RW: 38, N: 6, WZ: 44, H: 28, GZ0: 19, GZ1: 25, GY1: 12, MID: 22 };   // floor, room pitch, trials, depth, interior height, gate z-range, gate top, middle z
+const DG = { G: 3, RW: 38, N: 6, WZ: 44, H: 28, GZ0: 19, GZ1: 25, GY1: 12, MID: 22, XTRA: 40 };   // floor, room pitch, trials, depth, interior height, gate z-range, gate top, middle z
 const dgWall = k => DG.RW * k;                                                    // x of wall plane k (0 .. 5)
 function genDungeon(seed) {
-  srand(seed); allocWorld(dgWall(DG.N) + 1, DG.G + DG.H + 16, DG.WZ); VOID_Y = -30;
+  srand(seed); allocWorld(dgWall(DG.N) + 1 + DG.XTRA, DG.G + DG.H + 16, DG.WZ); VOID_Y = -30;
   const G = DG.G, H = DG.H, TOP = G + H, DS = B.DEEPSLATE, NB = B.NETHER_BRICK, OB = B.OBSIDIAN, GS = B.GLOWSTONE, CB = B.COBBLE, WR = B.WOOL_R;
   const fill = (x0, x1, y0, y1, z0, z1, id) => { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) rawSet(x, y, z, id); };
   fill(0, WX - 1, 0, 2, 0, WZ - 1, B.BEDROCK);
@@ -19244,7 +19244,8 @@ windBurst = function (x, y, z, owner) {
   for (const m of mobs) {
     const v0 = pre.get(m); if (v0 === undefined || m.dead) continue;
     const gain = m.vy - v0;
-    if (gain > 0.02) m.vy = Math.min(Math.max(v0, WIND_VY_CAP2), v0 + gain * CFG.windLift);
+    const pc = tick - (m._pearlLand || -999) < 50 && !m.onGround;                      // pearl, then a wind charge in the air: you go much higher
+    if (gain > 0.02) m.vy = pc ? Math.min(Math.max(v0, 2.1), v0 + gain * 1.3) : Math.min(Math.max(v0, WIND_VY_CAP2), v0 + gain * CFG.windLift);
   }
 };
 const _gameTickWP = gameTick;
@@ -19256,6 +19257,15 @@ gameTick = function (...a) {
     const sp = Math.hypot(q.vx, q.vy, q.vz) || 1, up = q.vy / sp;               // 1 = straight up
     if (up > 0.8) q.vy *= 1 - 0.2 * Math.pow((up - 0.8) / 0.2, 1.2);          // from ~53 degrees up: up to -20% per tick when vertical
   }
+  return r;
+};
+
+// remember when each mob's pearl lands, for the pearl-then-wind-charge boost above
+const _gameTickPL = gameTick;
+gameTick = function (...a) {
+  const had = new Map(); for (const q of PEARLS) had.set(q, q.o);
+  const r = _gameTickPL(...a);
+  for (const [q, o] of had) if (!PEARLS.includes(q)) o._pearlLand = tick;
   return r;
 };
 // ===== k1-shieldboom: shields block explosions; bots' swords hit softer =====
@@ -19291,6 +19301,7 @@ dealDamage = function (t, amt, src) {
 //  SONIC BOOM (about every 12-16 s, only from 7-22 blocks with a clear line): he stands still and charges (blue sparks); 1.7 s later a beam that
 //    ignores armour and shields. Break line of sight or sidestep it before it fires.
 Object.assign(DG_LINES['THE WARDEN'], { orb: ['Look up.', 'The sky answers me.'], sonic: ['Hear that?', 'Listen.'] });
+if (CFG.wardenSonic === undefined) CFG.wardenSonic = false;                      // the sonic boom beam is off: he fights with mace, wind charges and pearls like a PvP player
 const WP = { orbs: [], objs: [] };
 const wpMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 function wpClear() { for (const o of WP.objs) scene.remove(o); WP.objs.length = 0; WP.orbs.length = 0; }
@@ -19379,7 +19390,7 @@ botTick = function (b) {
       if (hp < 14) setTimeout(() => { if (DNG && game && !game.over && !b.dead && player && !player.dead) wpOrbital(b, player.x, player.z); }, 1100);     // below ~60%: a second one right behind it
       b._orbCD = tick + 1000 + ((Math.random() * 400) | 0);
     }
-    if (!b._sonic && !b._macePh && tick >= b._sonCD && d > 7 && d < 22 && b.onGround && (typeof bsSees !== 'function' || bsSees(b))) {
+    if (CFG.wardenSonic && !b._sonic && !b._macePh && tick >= b._sonCD && d > 7 && d < 22 && b.onGround && (typeof bsSees !== 'function' || bsSees(b))) {
       b._sonCD = tick + 720 + ((Math.random() * 300) | 0); b._sonic = { t0: tick, x: player.x, y: player.y + 1, z: player.z }; dgLine(b, 'sonic', 0.7);
     }
   }
@@ -19404,6 +19415,41 @@ function restoreSavedCfg() {
   try { buildMenu(); } catch (e) {}
 }
 setTimeout(restoreSavedCfg, 0);
+// ===== k5-wardenarena: the Warden's throne hall is 40 blocks longer (77 long total): the dais + colossus move to the new far end, and the
+//  new stretch is open floor with tall pillars to hide behind, low cover and two more diving perches. =====
+const _genDungeonK5 = genDungeon;
+genDungeon = function (seed) {
+  _genDungeonK5(seed);
+  const G = DG.G, TOP = G + DG.H, M = DG.MID, XT = DG.XTRA, x1 = dgWall(DG.N) - 1;
+  const NB = B.NETHER_BRICK, OB = B.OBSIDIAN, GS = B.GLOWSTONE, DS = B.DEEPSLATE, WZ_ = WZ;
+  const keep = [];                                                                // the dais + colossus (x1-14..x1), copied then moved east
+  for (let x = x1 - 14; x <= x1; x++) for (let y = G + 1; y <= G + 27; y++) for (let z = 0; z < WZ_; z++) { const id = getB(x, y, z); if (id) keep.push([x, y, z, id]); }
+  for (let x = x1 - 14; x <= x1 + XT; x++) for (let y = G + 1; y <= TOP; y++) for (let z = 2; z <= WZ_ - 3; z++) rawSet(x, y, z, 0);
+  for (const [x, y, z, id] of keep) if (z < 2 || z > WZ_ - 3) rawSet(x, y, z, id);        // anything that was buried in the side walls stays
+  const cx2 = x1 + 20;
+  for (let x = x1 + 1; x <= x1 + XT; x++) for (let z = 2; z <= WZ_ - 3; z++) {          // floor: nether-brick border, a ritual ring, checker bands
+    const d = Math.hypot(x - cx2, z - M);
+    let id = NB;
+    if (x === x1 + XT || z === 2 || z === WZ_ - 3) id = NB;
+    else if ((d > 10 && d < 11.2) || (d > 5 && d < 6)) id = OB;
+    else if (d < 5) id = ((Math.floor(d) % 2) ? B.WOOL_R : NB);
+    rawSet(x, G, z, id);
+  }
+  for (const [x, y, z, id] of keep) if (z >= 2 && z <= WZ_ - 3) rawSet(x + XT, y, z, id);   // dais + colossus at the new end
+  for (let x = x1 - 14 + XT; x <= x1 + XT; x++) for (let z = 2; z <= WZ_ - 3; z++) if (getB(x, G, z) !== NB && getB(x, G, z) !== OB) rawSet(x, G, z, NB);
+  const pillar = (px, pz) => { for (let y = G + 1; y <= TOP - 1; y++) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) rawSet(px + a, y, pz + b, y % 8 === 0 ? GS : OB); };
+  for (const px of [x1 + 8, x1 + 20, x1 + 32]) for (const pz of [M - 10, M + 9]) pillar(px, pz);   // tall cover
+  for (const [cx, cz] of [[x1 + 14, M - 3], [x1 + 14, M + 3], [x1 + 26, M - 3], [x1 + 26, M + 3]]) { rawSet(cx, G + 1, cz, NB); rawSet(cx, G + 2, cz, NB); }   // low blocks
+  for (const x of [x1 + 6, x1 + 18, x1 + 30]) for (const z of [M - 14, M, M + 14]) for (let y = TOP - 2; y <= TOP; y++) rawSet(x, y, z, GS);   // light
+  for (const [tx, tz] of [[x1 + 12, 7], [x1 + 12, WZ_ - 8], [x1 + 28, 7], [x1 + 28, WZ_ - 8]]) {   // perches (same shape as the old ones)
+    const PH = G + 7; DG.perches.push([tx + 0.5, PH + 1, tz + 0.5]);
+    for (let x = tx - 1; x <= tx + 1; x++) for (let y = G + 1; y < PH; y++) for (let z = tz - 1; z <= tz + 1; z++) rawSet(x, y, z, OB);
+    for (let x = tx - 3; x <= tx + 3; x++) for (let z = tz - 3; z <= tz + 3; z++) rawSet(x, PH, z, NB);
+    for (let i = 0; i < 7; i++) { const sx = tx - 4 - i; for (let y = G + 1; y <= PH - i; y++) { rawSet(sx, y, tz, NB); rawSet(sx, y, tz + (tz < M ? 1 : -1), NB); } }
+  }
+  DG.hallLen = x1 + XT;
+};
+NEW_MAPS.dungeon = genDungeon;
 
 </script>
 </body></html>
