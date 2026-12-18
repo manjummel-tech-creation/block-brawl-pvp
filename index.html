@@ -15848,7 +15848,7 @@ tickHealth = function (e) {
 //    it SETS your speed instead of adding to it, no hop on flat ground, and a soft FOV swell instead of a pop. So spamming it
 //    (attribute-swap lunge chains) doesn't jerk the camera or the arm, and you can swap to the mace and smash from a clean glide.
 // 3) Bots with a shield block mace attacks much more often: dives, spear-mace lunges and close mace swings.
-const SPEAR_MAX = 60;
+const SPEAR_MAX = 250;
 const LUNGE_CURVE = [0.5, 0.75, 0.9, 0.9, 0.8, 0.65, 0.5, 0.35, 0.2];
 let spearMsgT = -1e9, spearMsg = '';
 function findSpear(p) {
