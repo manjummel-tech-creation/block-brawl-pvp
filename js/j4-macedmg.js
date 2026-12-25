@@ -22,7 +22,7 @@ function maceFallBonus(f) { if (f <= 1.5) return 0; return Math.min(f, 3) * 4 + 
 function maceSmashCalc(a, t, fall, cd, crit) {
   const E = maceEnchOf(a), smash = fall > 1.5;
   const base = 6 * (0.2 + cd * cd * 0.8);
-  const fb = smash ? maceFallBonus(fall) : 0, dens = smash ? 0.5 * E.density * fall : 0;
+  const fb = smash ? maceFallBonus(fall) * 0.9 : 0, dens = smash ? 0.5 * E.density * fall : 0;
   const pre = (base + fb + dens) * (crit ? MACE_CRIT : 1) * MACE_BOOST;
   let red = 0, fin = pre;
   const A = t && ARMOR[t.armor];
