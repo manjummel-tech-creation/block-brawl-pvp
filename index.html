@@ -2051,7 +2051,7 @@ function drawHUD(alpha) {
     g.strokeStyle = '#fff'; g.lineWidth = gs * 1.2; g.strokeRect(hx + p.sel * 20 * gs - gs * 0.1 + gs * 0.5, hy - gs + gs * 0.5, 22 * gs, 24 * gs);
     // held item name
     const since = performance.now() - heldNameT;
-    if (since < 2000) { g.globalAlpha = clamp((2000 - since) / 400, 0, 1); txt(itemName(p.held), W / 2, hy - 30 * gs - (ARMOR[p.armor].pts ? 10 * gs : 0), 10 * gs, '#fff', 'center'); g.globalAlpha = 1; }
+    if (since < 2000) { g.globalAlpha = clamp((2000 - since) / 400, 0, 1); txt(String(itemName(p.held)).split(' (')[0], W / 2, hy - 30 * gs - (ARMOR[p.armor].pts ? 10 * gs : 0), 10 * gs, '#fff', 'center'); g.globalAlpha = 1; }
     // hearts
     const hpY = hy - 11 * gs, shake = p.health <= 4 ? 1 : 0;
     const hpPts = Math.ceil(p.health);
