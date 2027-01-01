@@ -13,7 +13,7 @@
 // at 7 blocks (i0m). The shield still blocks a smash from above (i0w).
 if (CFG.maceEnch === undefined) CFG.maceEnch = 'none'; DEF.maceEnch = 'none';
 const MACE_CRIT = 1.3;
-const MACE_BOOST = 1.35;                     // asked for more mace damage: +35% on the whole smash (before armour)
+const MACE_BOOST = 1.3;                      // asked for LESS mace damage: was +35% (1.35), now -10% on the whole smash (before armour)
 function maceEnchOf(a) {
   const s = (a && a.held && a.held.ench) || CFG.maceEnch || 'none';
   return { density: s[0] === 'd' ? +s[1] : 0, breach: s[0] === 'b' ? +s[1] : 0 };
@@ -22,7 +22,7 @@ function maceFallBonus(f) { if (f <= 1.5) return 0; return Math.min(f, 3) * 4 + 
 function maceSmashCalc(a, t, fall, cd, crit) {
   const E = maceEnchOf(a), smash = fall > 1.5;
   const base = 6 * (0.2 + cd * cd * 0.8);
-  const fb = smash ? maceFallBonus(fall) : 0, dens = smash ? 0.5 * E.density * fall : 0;
+  const fb = smash ? maceFallBonus(fall) * 0.9 : 0, dens = smash ? 0.5 * E.density * fall : 0;
   const pre = (base + fb + dens) * (crit ? MACE_CRIT : 1) * MACE_BOOST;
   let red = 0, fin = pre;
   const A = t && ARMOR[t.armor];
