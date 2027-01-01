@@ -1,5 +1,5 @@
 // ===== k2-wardenpowers: the Warden gets Minecraft-style powers =====
-//  ORBITAL STRIKE (about every 17-25 s, two in a row below 60% hp): a red beam and ring mark a spot (where you're heading); 3.5 s later the sky
+//  ORBITAL STRIKE, NO WARNING (about every 17-25 s, two in a row below 60% hp): a red beam and ring mark a spot (where you're heading); 3.5 s later the sky
 //    fires: a huge blast that carves a real CRATER (3 blocks deep) into the floor and flings you. You can block the blast with a shield or just run.
 //  SONIC BOOM (about every 12-16 s, only from 7-22 blocks with a clear line): he stands still and charges (blue sparks); 1.7 s later a beam that
 //    ignores armour and shields. Break line of sight or sidestep it before it fires.
@@ -28,10 +28,9 @@ function wpCrater(x, z) {
 function wpOrbital(b, x, z) {
   const G = DG.G, beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, DG.H, 14, 1, true), wpMat(0xff2a1a)), ring = new THREE.Mesh(new THREE.RingGeometry(3.3, 4.0, 40), wpMat(0xff5a2a));
   beam.position.set(x, G + DG.H / 2, z); ring.rotation.x = -Math.PI / 2; ring.position.set(x, G + 1.06, z);
-  scene.add(beam); scene.add(ring); WP.objs.push(beam, ring);
-  WP.orbs.push({ x, z, age: 0, at: 70, beam, ring, b });
-  sfx('boom', x, G, z, 0.25); dgLine(b, 'orb', 0.8);
+  WP.orbs.push({ x, z, age: 0, at: 50, beam, ring, b });                          // NO warning: no beam, no ring, no sound, no voice line (they're never added to the scene)
 }
+const ORB_WEAR = 25;                                                              // extra armour 'hits' of wear at the centre of the crater
 function wpFire(o) {
   const G = DG.G, x = o.x, z = o.z;
   scene.remove(o.beam); scene.remove(o.ring);
@@ -43,7 +42,8 @@ function wpFire(o) {
     if (m.dead || m.boss) continue;
     const d = Math.hypot(m.x - x, m.z - z), dy = m.y - G; if (d > 6.5 || dy > 6) continue;
     const k = 1 - d / 6.5; m.invul = 0;
-    hurt(m, 3 + 11 * k, { kind: 'explosion', att: o.b });
+    const hit = hurt(m, 8 + 20 * k, { kind: 'explosion', att: o.b });
+    if (hit && m.pieces) { m.armorHits = (m.armorHits || 0) + Math.ceil(ORB_WEAR * k); for (let i = 0; i < 4; i++) if (m.pieces[i] && m.armorHits >= pieceDur(m, i)) breakPieceAt(m, i); }   // it shreds armour too
     const s = (d > 0.01 ? 1 / d : 0) * 2.2 * k * (1 - (m.kbRes || 0)); m.vx += (m.x - x) * s; m.vz += (m.z - z) * s; m.vy = Math.max(m.vy, 0.7 * k + 0.25); m.onGround = false;
   }
 }
@@ -57,7 +57,6 @@ gameTick = function (...a) {
     const o = WP.orbs[i]; o.age++;
     const k = o.age / o.at, p = 0.25 + 0.35 * Math.abs(Math.sin(o.age * (0.15 + k * 0.5)));
     o.beam.material.opacity = p; o.ring.material.opacity = p; o.ring.scale.setScalar(1.15 - 0.15 * k);
-    if (tick % 3 === 0) burst(o.x, DG.G + 2 + Math.random() * 12, o.z, 1, ['#ff5a2a', '#ffcc66'], 0.8, 0.5, 0.05, 0, 0.6);
     if (o.age >= o.at) { WP.orbs.splice(i, 1); wpFire(o); }
   }
   if (boss && boss._sonic) {                                                      // sonic boom charging / firing
